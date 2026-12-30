@@ -25,7 +25,7 @@
     <input id="search" type="search" placeholder="Søg efter et ord…" aria-label="Søg">
     <div id="cats" class="chips"></div>
     <details class="help"><summary>Sådan spiller du</summary>
-      <p>Tryk på et odds, vælg hvor mange tåre du sætter, og tryk <b>Placér spil</b>.</p>
+      <p>Du spiller på, at ordet bliver sagt. Tryk på et odds, vælg hvor mange tåre du sætter, og tryk <b>Placér spil</b>.</p>
       <p>Odds 1,50 spilles i spring af 2 tåre og 1,33 i spring af 3.</p>
       <p>Vinder du, uddeler du indsats × (odds − 1) tåre, dog højst <span id="maxwin"></span> pr. spil. Taber du, drikker du din indsats.</p>
     </details>
@@ -148,9 +148,8 @@ function marketRow(m, mine) {
   }
   const row = el('div', '', 'market');
   const odds = el('div', '', 'odds');
-  // Ja/Nej står i kolonneoverskriften; andre udfald skrives på knappen.
   for (const o of m.options)
-    odds.append(oddsButton(m, o, [...(o.label === 'Ja' || o.label === 'Nej' ? [] : [el('span', o.label)]), el('b', odd(o.odds))]));
+    odds.append(oddsButton(m, o, [el('b', odd(o.odds))]));
   row.append(title, odds);
   return row;
 }
@@ -175,11 +174,6 @@ function renderMarkets() {
     const box = el('div', '', danger ? 'group danger' : 'group');
     const head = el('button', '', 'ghead');
     head.append(el('span', `${folded ? '▸' : '▾'} ${danger ? '☠️ Fællesshot – farlig zone' : c}`));
-    if (!folded && !danger && c !== 'Specialer') {
-      const cols = el('span', '', 'cols');
-      cols.append(el('span', 'Ja'), el('span', 'Nej'));
-      head.append(cols);
-    }
     head.setAttribute('aria-expanded', !folded);
     head.onclick = () => { closed.has(c) ? closed.delete(c) : closed.add(c); render(); };
     box.append(head);

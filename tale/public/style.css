@@ -40,19 +40,15 @@ button.link { background: none; border: 0; padding: 0; color: var(--dim); font-s
 .help p { margin: .3rem 0; }
 .group { margin-top: .5rem; }
 .ghead { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: .3rem .5rem; border: 0; border-radius: 6px; background: var(--card); font-weight: 600; text-align: left; }
-.cols { display: flex; gap: .25rem; margin-right: -.5rem; }
-.cols span { width: 3.9rem; text-align: center; color: var(--dim); font-size: .75rem; font-weight: 400; }
 .market { display: flex; align-items: center; gap: .4rem; min-height: 2.35rem; padding: .15rem 0; border-bottom: 1px solid #2a2336; }
 .title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .market .title { padding-left: .5rem; }
 .title small { display: block; color: var(--dim); }
 .title em { font-style: normal; font-size: .72rem; color: var(--dim); margin-left: .35rem; white-space: nowrap; }
 .title em.gold { color: var(--gold); }
-.odds { display: flex; gap: .25rem; width: 8.05rem; flex: none; }
+.odds { display: flex; width: 3.9rem; flex: none; }
 .odds button { width: 3.9rem; height: 2rem; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0; line-height: 1.05; font-size: .88rem; border-radius: 6px; }
-.odds span { font-size: .62rem; color: var(--dim); white-space: nowrap; }
 .play .market button.on, .play .shot button.on { background: var(--gold); border-color: var(--gold); color: #1a1200; }
-.odds button.on span { color: #1a1200; }
 .danger { margin-top: 1.2rem; border: 2px dashed #ff4d4d; border-radius: 10px; padding: .4rem; background: #2a0d14; }
 .danger .ghead { background: var(--red); }
 .rule { margin: .4rem .2rem; font-size: .82rem; color: #ffb3b3; }

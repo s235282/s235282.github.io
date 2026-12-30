@@ -3,8 +3,7 @@
 // Format: Navn|odds|søgeord (komma-adskilt, "ord*" = alle ord der starter sådan)
 // Skift ikke et navn efter der er spillet på det.
 const LADDER = [1.33, 1.5, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-// Odds på Nej for et givent Ja-odds. Ingen Nej-knap ved højere odds.
-const NO = { 1.33: 4, 1.5: 3, 2: 2, 3: 1.5 };
+// Der spilles kun på, at noget bliver sagt – aldrig imod.
 // Mindste indsats (og spring), så gevinsten bliver et helt antal tåre.
 const UNIT = { 1.33: 3, 1.5: 2 };
 const option = (id, label, odds) => ({ id, label, odds, unit: UNIT[odds] || 1 });
@@ -170,26 +169,10 @@ const slug = (s) => s.toLowerCase().replace(/[^a-z0-9æøåé]+/g, '-');
 const words = Object.entries(LIST).flatMap(([category, block]) =>
   block.trim().split('\n').map((line) => {
     const [name, listed, terms] = line.split('|');
-    const yes = snap(Number(listed));
-    const options = [option('ja', 'Ja', yes)];
-    if (NO[yes]) options.push(option('nej', 'Nej', NO[yes]));
+    const options = [option('ja', 'Ja', snap(Number(listed)))];
     return { id: slug(name), category, title: name, options, rule: { type: 'mentions', words: terms.split(',') } };
   }),
 );
-
-// Specialer: odds er vores egne gæt.
-const two = (a, b, oddsA, oddsB) => [
-  option(a.toLowerCase().split(' ')[0], a, oddsA),
-  option(b.toLowerCase().split(' ')[0], b, oddsB),
-];
-const specials = [
-  { id: 'sammen', title: 'Antal gange "sammen"', options: two('Over 4,5', 'Under 4,5', 2, 2),
-    rule: { type: 'count', words: ['sammen'], line: 4.5 } },
-  { id: 'antal-danmark', title: 'Antal gange "Danmark"', options: two('Over 7,5', 'Under 7,5', 2, 2),
-    rule: { type: 'count', words: ['danmark', 'danmarks'], line: 7.5 } },
-  { id: 'laengde', title: 'Varer talen over 12 minutter?', options: two('Ja', 'Nej', 2, 2) },
-  { id: 'slips', title: 'Har Kongen et blåt slips på?', options: two('Ja', 'Nej', 1.5, 3) },
-].map((m) => ({ category: 'Specialer', ...m }));
 
 // Fællesshot: fast indsats på 10 tåre. Bliver bare ét af ordene sagt, tager alle et shot.
 const shot = (id, title, say, terms) => ({
@@ -206,4 +189,4 @@ const shots = [
     ['riemer*', 'vingegaard*', 'christian eriksen*', 'miraklet i portugal', 'hydration break*', 'drikkepause*']),
 ];
 
-module.exports = [...specials, ...words, ...shots];
+module.exports = [...words, ...shots];
