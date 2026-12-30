@@ -1,0 +1,168 @@
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const markets = require('./markets');
+const openStore = require('./store');
+const { propose, htmlToText } = require('./settle');
+
+const PORT = process.env.PORT || 3000;
+const ADMIN_KEY = process.env.ADMIN_KEY || '';
+const DEADLINE = Date.parse(process.env.DEADLINE || '2026-12-31T18:00:00+01:00');
+const MAX_SIPS = Number(process.env.MAX_SIPS || 20);
+// Loft over hvor meget ét væddemål kan uddele, så en 250-odds ikke bliver til hundredvis af tåre.
+const MAX_WIN = Number(process.env.MAX_WIN || 30);
+
+class Fail extends Error {
+  constructor(message, status = 400) { super(message); this.status = status; }
+}
+
+// locked: null = følg uret, true/false = sat af admin.
+const isLocked = (db) => db.locked ?? Date.now() >= DEADLINE;
+const cleanName = (v) => String(v ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 30);
+
+function publicState(db) {
+  const names = new Map(db.players.map((p) => [p.id, p.name]));
+  return {
+    markets: markets.map(({ id, title, category, options }) => ({ id, title, category, options, result: db.results[id] || null })),
+    players: db.players.map(({ id, name }) => ({ id, name })),
+    bets: db.bets.map((b) => ({ ...b, name: names.get(b.playerId) })),
+    locked: isLocked(db),
+    deadline: DEADLINE,
+    maxSips: MAX_SIPS,
+    maxWin: MAX_WIN,
+  };
+}
+
+const routes = {
+  // Samme navn = samme spiller, så man kan komme ind igen fra en anden telefon.
+  'POST /api/join': (db, body) => {
+    const name = cleanName(body.name);
+    if (!name) throw new Fail('Skriv dit navn');
+    let p = db.players.find((x) => x.name.toLocaleLowerCase('da') === name.toLocaleLowerCase('da'));
+    if (!p) {
+      if (db.players.length >= 100) throw new Fail('Der er ikke plads til flere');
+      p = { id: crypto.randomUUID(), name, secret: crypto.randomUUID() };
+      db.players.push(p);
+    }
+    return { id: p.id, name: p.name, secret: p.secret };
+  },
+
+  'POST /api/bet': (db, body) => {
+    const p = db.players.find((x) => x.secret === body.secret);
+    if (!p) throw new Fail('Log ind igen', 401);
+    if (isLocked(db)) throw new Fail('Der er lukket for væddemål');
+    const market = markets.find((m) => m.id === body.marketId);
+    const option = market?.options.find((o) => o.id === body.optionId);
+    if (!option) throw new Fail('Ukendt væddemål');
+    const sips = Number(body.sips);
+    if (!Number.isInteger(sips) || sips < 1) throw new Fail('Vælg mindst 1 tår');
+    const used = db.bets.filter((b) => b.playerId === p.id).reduce((s, b) => s + b.sips, 0);
+    if (used + sips > MAX_SIPS) throw new Fail(`Du har kun ${MAX_SIPS - used} tåre tilbage`);
+    // Odds gemmes på væddemålet, så senere ændringer ikke påvirker det.
+    db.bets.push({ id: crypto.randomUUID(), playerId: p.id, marketId: market.id, optionId: option.id, sips, odds: option.odds, at: Date.now() });
+    return { ok: true };
+  },
+};
+
+const adminRoutes = {
+  'POST /api/admin/result': (db, body) => {
+    const market = markets.find((m) => m.id === body.marketId);
+    if (!market) throw new Fail('Ukendt væddemål');
+    if (!body.winner) delete db.results[market.id];
+    else if (body.winner === 'void' || market.options.some((o) => o.id === body.winner)) db.results[market.id] = body.winner;
+    else throw new Fail('Ukendt udfald');
+    return { ok: true };
+  },
+  'POST /api/admin/results': (db, body) => {
+    for (const r of Array.isArray(body.results) ? body.results : []) adminRoutes['POST /api/admin/result'](db, r);
+    return { ok: true };
+  },
+  'POST /api/admin/lock': (db, body) => {
+    db.locked = [true, false].includes(body.locked) ? body.locked : null;
+    return { ok: true };
+  },
+  'POST /api/admin/delete-bet': (db, body) => {
+    db.bets = db.bets.filter((b) => b.id !== body.id);
+    return { ok: true };
+  },
+  'POST /api/admin/rename': (db, body) => {
+    const p = db.players.find((x) => x.id === body.id);
+    const name = cleanName(body.name);
+    if (!p || !name) throw new Fail('Ukendt spiller eller tomt navn');
+    if (db.players.some((x) => x !== p && x.name.toLocaleLowerCase('da') === name.toLocaleLowerCase('da'))) throw new Fail('Navnet er taget');
+    p.name = name;
+    return { ok: true };
+  },
+};
+
+// Henter talen (kun fra kongehuset.dk/dr.dk) eller bruger indsat tekst. Gemmer intet.
+async function analyze({ url, text }) {
+  if (url) {
+    const allowed = (u) => u.protocol === 'https:' && /(^|\.)(kongehuset\.dk|dr\.dk)$/.test(u.hostname);
+    let target;
+    try { target = new URL(url); } catch { throw new Fail('Ugyldigt link'); }
+    if (!allowed(target)) throw new Fail('Kun links til kongehuset.dk eller dr.dk');
+    const res = await fetch(target, { signal: AbortSignal.timeout(15000) }).catch(() => null);
+    if (!res?.ok || !allowed(new URL(res.url))) throw new Fail('Kunne ikke hente siden – indsæt teksten i stedet');
+    text = htmlToText(await res.text());
+  }
+  text = String(text ?? '');
+  const words = text.split(/\s+/).filter(Boolean).length;
+  if (words < 300) throw new Fail(`Kun ${words} ord – det ligner ikke hele talen. Indsæt teksten i stedet.`);
+  return { text, words, proposals: propose(markets, text) };
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let raw = '';
+    req.setEncoding('utf8');
+    req.on('data', (c) => {
+      raw += c;
+      if (raw.length > 200_000) { reject(new Fail('For stort', 413)); req.destroy(); }
+    });
+    req.on('end', () => {
+      try { resolve(JSON.parse(raw || '{}') ?? {}); } catch { reject(new Fail('Ugyldig forespørgsel')); }
+    });
+    req.on('error', reject);
+  });
+}
+
+const pages = {
+  '/': ['index.html', 'text/html'],
+  '/admin': ['admin.html', 'text/html'],
+  '/style.css': ['style.css', 'text/css'],
+};
+
+(async () => {
+  const store = await openStore();
+  http.createServer(async (req, res) => {
+    const send = (status, body) => {
+      res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+      res.end(JSON.stringify(body));
+    };
+    try {
+      let { pathname } = new URL(req.url, 'http://x');
+      pathname = pathname.replace(/^\/tale(?=\/|$)/, '') || '/';
+      if (req.method === 'GET' && pages[pathname]) {
+        const [file, type] = pages[pathname];
+        res.writeHead(200, { 'content-type': `${type}; charset=utf-8` });
+        return res.end(fs.readFileSync(path.join(__dirname, 'public', file)));
+      }
+      const route = `${req.method} ${pathname}`;
+      if (route === 'GET /api/state') return send(200, publicState(await store.read()));
+
+      const isAdmin = pathname.startsWith('/api/admin/');
+      if (isAdmin && (!ADMIN_KEY || req.headers['x-admin-key'] !== ADMIN_KEY)) throw new Fail('Forkert adminkode', 403);
+      if (route === 'POST /api/admin/analyze') return send(200, await analyze(await readBody(req)));
+
+      const handler = isAdmin ? adminRoutes[route] : routes[route];
+      if (!handler) throw new Fail('Findes ikke', 404);
+      const body = await readBody(req);
+      send(200, await store.update((db) => handler(db, body)));
+    } catch (e) {
+      if (!(e instanceof Fail)) console.error(e);
+      send(e.status || 500, { error: e instanceof Fail ? e.message : 'Noget gik galt' });
+    }
+  }).listen(PORT, () => console.log(`http://localhost:${PORT} (lager: ${store.kind})`));
+})();

@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: tale
+    runtime: node
+    rootDir: tale
+    plan: free
+    region: frankfurt
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase: { name: tale-db, property: connectionString }
+      - key: ADMIN_KEY
+        generateValue: true
+databases:
+  - name: tale-db
+    plan: free
+    region: frankfurt

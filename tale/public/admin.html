@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin – Nytårstalen</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<h1>Admin</h1>
+<input id="key" type="password" placeholder="Adminkode">
+<h2>Væddemål</h2>
+<p class="dim" id="lockState"></p>
+<div class="row"><button data-lock="true">Luk nu</button><button data-lock="false">Åbn</button><button data-lock="auto">Følg uret</button></div>
+
+<h2>Afgør ud fra talen</h2>
+<div class="row"><input id="url" placeholder="Link til talen på kongehuset.dk"></div>
+<p class="dim">…eller indsæt teksten:</p>
+<textarea id="text"></textarea>
+<button id="analyze" class="primary">Analysér</button>
+<div id="proposal" class="card" hidden></div>
+
+<h2>Resultater (ret i hånden)</h2>
+<div id="markets"></div>
+<h2>Spillere (tryk for at omdøbe)</h2>
+<div id="players" class="card"></div>
+<h2>Væddemål (tryk for at slette)</h2>
+<div id="bets" class="card"></div>
+<div id="msg" hidden></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text ?? '', className: cls ?? '' });
+const base = location.pathname.startsWith('/tale') ? '/tale/' : '/';
+document.querySelector('link').href = base + 'style.css';
+$('key').value = localStorage.getItem('tale-key') || '';
+$('key').oninput = () => localStorage.setItem('tale-key', $('key').value);
+let state, timer;
+
+function toast(text) {
+  $('msg').textContent = text;
+  $('msg').hidden = false;
+  clearTimeout(timer);
+  timer = setTimeout(() => ($('msg').hidden = true), 4000);
+}
+
+async function admin(action, body) {
+  const res = await fetch(base + 'api/admin/' + action, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-admin-key': $('key').value },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) { toast(data.error); throw new Error(data.error); }
+  return data;
+}
+const act = async (action, body) => { await admin(action, body); await refresh(); };
+
+async function refresh() {
+  state = await (await fetch(base + 'api/state')).json();
+  $('lockState').textContent = state.locked ? 'Lukket' : 'Åbent';
+  $('markets').replaceChildren(...state.markets.map((m) => {
+    const card = el('div', '', 'card');
+    const row = el('div', '', 'row');
+    for (const o of [...m.options, { id: 'void', label: 'Annullér' }, { id: '', label: 'Uafgjort' }]) {
+      const btn = el('button', o.label, (m.result || '') === o.id ? 'on' : '');
+      btn.onclick = () => act('result', { marketId: m.id, winner: o.id });
+      row.append(btn);
+    }
+    card.append(el('h3', m.title), row);
+    return card;
+  }));
+  $('players').replaceChildren(...state.players.map((p) => {
+    const btn = el('button', p.name);
+    btn.onclick = () => { const name = prompt('Nyt navn', p.name); if (name) act('rename', { id: p.id, name }); };
+    return btn;
+  }));
+  $('bets').replaceChildren(...state.bets.map((b) => {
+    const btn = el('button', `${b.name}: ${b.sips} på ${b.optionId} (${b.marketId})`);
+    btn.onclick = () => { if (confirm('Slet væddemålet?')) act('delete-bet', { id: b.id }); };
+    return btn;
+  }));
+}
+
+for (const b of document.querySelectorAll('[data-lock]'))
+  b.onclick = () => act('lock', { locked: { true: true, false: false, auto: null }[b.dataset.lock] });
+
+$('analyze').onclick = async () => {
+  const url = $('url').value.trim();
+  const data = await admin('analyze', url ? { url } : { text: $('text').value });
+  // Teksten vises, så man kan tjekke at det er den rigtige tale, før der afgøres.
+  if (url) $('text').value = data.text;
+  const apply = el('button', 'Godkend alle', 'primary');
+  apply.onclick = async () => {
+    await admin('results', { results: data.proposals });
+    $('proposal').hidden = true;
+    await refresh();
+    toast('Resultaterne er gemt');
+  };
+  $('proposal').replaceChildren(
+    el('p', `${data.words} ord. Tjek at teksten ovenfor er den rigtige tale.`),
+    ...[...data.proposals].sort((a, b) => b.count - a.count).map((p) => el('p', `${state.markets.find((m) => m.id === p.marketId).title} → ${p.winner} (${p.count} gange)`)),
+    apply,
+  );
+  $('proposal').hidden = false;
+};
+
+refresh();
+</script>
+</body>
+</html>

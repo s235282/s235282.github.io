@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nytårstalen – tåre-væddemål</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<h1>👑 Nytårstalen</h1>
+<p class="dim" id="status">Henter…</p>
+
+<form id="join" class="card" hidden>
+  <h3>Hvem er du?</h3>
+  <div class="row"><input id="name" maxlength="30" placeholder="Dit navn" required><button class="primary">Deltag</button></div>
+</form>
+
+<div id="game" hidden>
+  <div class="bar">
+    <div><strong id="me"></strong> · <span id="left"></span> <button id="logout" class="dim">Skift spiller</button></div>
+    <div class="row" id="stake">
+      <button data-s="1">1 tår</button><button data-s="2">2</button><button data-s="3">3</button><button data-s="5">5</button>
+    </div>
+  </div>
+  <p class="dim">Vinder du, uddeler du indsats × (odds − 1) tåre, dog højst <span id="maxwin"></span> pr. væddemål. Taber du, drikker du din indsats.</p>
+  <div class="row"><input id="search" type="search" placeholder="Søg efter et ord…"><select id="cat"><option value="">Alle</option><option value="mine">Mine</option></select></div>
+  <div id="markets"></div>
+  <h2>Stillingen</h2>
+  <ul id="board" class="card"></ul>
+  <h2>Alle væddemål</h2>
+  <ul id="feed" class="card"></ul>
+</div>
+<div id="msg" hidden></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text ?? '', className: cls ?? '' });
+const num = (n) => String(n).replace('.', ',');
+const taar = (n) => `${n} ${n === 1 ? 'tår' : 'tåre'}`;
+// Fair gevinst: indsats × (odds − 1).
+const win = (sips, odds) => Math.min(state.maxWin, Math.round(sips * (odds - 1)));
+let me = JSON.parse(localStorage.getItem('tale-me') || 'null');
+let state, stake = 1, busy = false, timer;
+
+function toast(text) {
+  $('msg').textContent = text;
+  $('msg').hidden = false;
+  clearTimeout(timer);
+  timer = setTimeout(() => ($('msg').hidden = true), 3000);
+}
+
+async function api(path, body) {
+  const res = await fetch(path, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await res.json();
+  if (!res.ok) throw Object.assign(new Error(data.error), { status: res.status });
+  return data;
+}
+
+const base = location.pathname.startsWith('/tale') ? '/tale/' : '/';
+document.querySelector('link').href = base + 'style.css';
+
+async function refresh() {
+  try {
+    state = await api(base + 'api/state');
+    render();
+  } catch { $('status').textContent = 'Ingen forbindelse – prøver igen…'; }
+}
+
+function logout() { localStorage.removeItem('tale-me'); me = null; render(); }
+
+function render() {
+  if (!state) return;
+  // Spilleren kan være væk, hvis databasen er nulstillet; navnet kan være rettet af admin.
+  const player = me && state.players.find((p) => p.id === me.id);
+  if (me && !player) return logout();
+  $('join').hidden = !!me;
+  $('game').hidden = !me;
+  $('status').textContent = state.locked
+    ? 'Der er lukket for væddemål. Skål! 🥂'
+    : `Lukker ${new Date(state.deadline).toLocaleString('da-DK', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}`;
+  if (!me) return;
+
+  const mine = state.bets.filter((b) => b.playerId === me.id);
+  const left = state.maxSips - mine.reduce((s, b) => s + b.sips, 0);
+  $('me').textContent = player.name;
+  $('left').textContent = `${taar(left)} tilbage`;
+  for (const b of $('stake').children) b.classList.toggle('on', +b.dataset.s === stake);
+
+  $('maxwin').textContent = state.maxWin;
+  if ($('cat').options.length === 2)
+    for (const c of new Set(state.markets.map((m) => m.category))) $('cat').add(new Option(c, c));
+  const q = $('search').value.trim().toLocaleLowerCase('da');
+  const cat = $('cat').value;
+  const shown = state.markets.filter((m) =>
+    (!q || m.title.toLocaleLowerCase('da').includes(q)) &&
+    (!cat || (cat === 'mine' ? mine.some((b) => b.marketId === m.id) : m.category === cat)));
+  let heading;
+  $('markets').replaceChildren(...shown.flatMap((m) => {
+    const card = el('div', '', 'card');
+    const row = el('div', '', 'row');
+    for (const o of m.options) {
+      const own = mine.filter((b) => b.marketId === m.id && b.optionId === o.id).reduce((s, b) => s + b.sips, 0);
+      const btn = el('button', `${o.label} · ${num(o.odds)}${own ? ` (dig: ${own})` : ''}`, m.result === o.id ? 'win' : own ? 'on' : '');
+      btn.disabled = state.locked || !!m.result;
+      btn.onclick = () => bet(m, o);
+      row.append(btn);
+    }
+    card.append(el('h3', m.title + (m.result === 'void' ? ' (annulleret)' : '')), row);
+    if (m.category === heading) return [card];
+    heading = m.category;
+    return [el('h2', heading), card];
+  }));
+
+  const rows = state.players.map((p) => {
+    const t = { name: p.name, give: 0, drink: 0, open: 0 };
+    for (const b of state.bets.filter((b) => b.playerId === p.id)) {
+      const result = state.markets.find((m) => m.id === b.marketId)?.result;
+      if (!result) t.open += b.sips;
+      else if (result === b.optionId) t.give += win(b.sips, b.odds);
+      else if (result !== 'void') t.drink += b.sips;
+    }
+    return t;
+  }).sort((a, b) => b.give - a.give || a.drink - b.drink);
+  $('board').replaceChildren(...rows.map((t) => el('li', `${t.name}: uddeler ${t.give} · drikker ${t.drink} · i spil ${t.open}`)));
+
+  const feed = [...state.bets].reverse().map((b) => {
+    const m = state.markets.find((x) => x.id === b.marketId);
+    if (!m) return el('li', `${b.name}: ${taar(b.sips)} på et fjernet væddemål`);
+    const mark = !m.result || m.result === 'void' ? '' : m.result === b.optionId ? ' ✅' : ' ❌';
+    return el('li', `${b.name}: ${taar(b.sips)} på ${m.options.find((o) => o.id === b.optionId)?.label} (${num(b.odds)}) – ${m.title}${mark}`);
+  });
+  $('feed').replaceChildren(...(feed.length ? feed : [el('li', 'Ingen væddemål endnu', 'dim')]));
+}
+
+async function bet(m, o) {
+  if (busy || !confirm(`${taar(stake)} på "${o.label}" til odds ${num(o.odds)}?\n${m.title}\nVinder du, uddeler du ${taar(win(stake, o.odds))}.\n\nDet kan ikke fortrydes.`)) return;
+  busy = true;
+  try {
+    await api(base + 'api/bet', { secret: me.secret, marketId: m.id, optionId: o.id, sips: stake });
+    toast('Væddemålet er registreret');
+  } catch (e) {
+    toast(e.message);
+    if (e.status === 401) logout();
+  }
+  busy = false;
+  refresh();
+}
+
+$('join').onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    me = await api(base + 'api/join', { name: $('name').value });
+    localStorage.setItem('tale-me', JSON.stringify(me));
+    await refresh();
+  } catch (err) { toast(err.message); }
+};
+$('logout').onclick = logout;
+$('search').oninput = $('cat').onchange = render;
+$('stake').onclick = (e) => { if (e.target.dataset.s) { stake = +e.target.dataset.s; render(); } };
+
+refresh();
+setInterval(refresh, 4000);
+</script>
+</body>
+</html>

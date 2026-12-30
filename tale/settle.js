@@ -1,0 +1,37 @@
+// Tæller ord i talen og foreslår resultater.
+const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+function count(text, words) {
+  const alts = words.map((w) => {
+    const prefix = w.endsWith('*');
+    const body = escape(prefix ? w.slice(0, -1) : w).replace(/ /g, '\\s+');
+    return body + (prefix ? '\\p{L}*' : '');
+  });
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])(?:${alts.join('|')})(?![\\p{L}\\p{N}])`, 'giu');
+  return (text.match(re) || []).length;
+}
+
+function propose(markets, text) {
+  return markets.filter((m) => m.rule).map((m) => {
+    const n = count(text, m.rule.words);
+    const winner = m.rule.type === 'count' ? (n > m.rule.line ? 'over' : 'under') : (n > 0 ? 'ja' : 'nej');
+    return { marketId: m.id, winner, count: n };
+  });
+}
+
+function htmlToText(html) {
+  // Brug <article>/<main> hvis den findes, så menuer og sidefod ikke tælles med.
+  const main = html.match(/<article[\s\S]*<\/article>/i) || html.match(/<main[\s\S]*<\/main>/i);
+  const named = { amp: '&', nbsp: ' ', quot: '"', aelig: 'æ', oslash: 'ø', aring: 'å', AElig: 'Æ', Oslash: 'Ø', Aring: 'Å' };
+  return (main ? main[0] : html)
+    .replace(/<(script|style|nav|header|footer)\b[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<\/?(p|div|br|h\d|li)\b[^>]*>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&#(x?)([0-9a-f]+);/gi, (_, x, n) => String.fromCodePoint(parseInt(n, x ? 16 : 10)))
+    .replace(/&(\w+);/g, (m, n) => named[n] ?? m)
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n\s*\n+/g, '\n')
+    .trim();
+}
+
+module.exports = { count, propose, htmlToText };
