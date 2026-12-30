@@ -13,6 +13,10 @@ function count(text, words) {
 
 function propose(markets, text) {
   return markets.filter((m) => m.rule).map((m) => {
+    if (m.rule.type === 'all') {
+      const hits = m.rule.groups.filter((words) => count(text, words) > 0).length;
+      return { marketId: m.id, winner: hits === m.rule.groups.length ? 'ja' : 'nej', count: hits, total: m.rule.groups.length };
+    }
     const n = count(text, m.rule.words);
     const winner = m.rule.type === 'count' ? (n > m.rule.line ? 'over' : 'under') : (n > 0 ? 'ja' : 'nej');
     return { marketId: m.id, winner, count: n };

@@ -99,7 +99,7 @@ $('analyze').onclick = async () => {
   };
   $('proposal').replaceChildren(
     el('p', `${data.words} ord. Tjek at teksten ovenfor er den rigtige tale.`),
-    ...[...data.proposals].sort((a, b) => b.count - a.count).map((p) => el('p', `${state.markets.find((m) => m.id === p.marketId).title} → ${p.winner} (${p.count} gange)`)),
+    ...[...data.proposals].sort((a, b) => b.count - a.count).map((p) => el('p', `${state.markets.find((m) => m.id === p.marketId).title} → ${p.winner} (${p.total ? `${p.count} af ${p.total} nævnt` : `${p.count} gange`})`)),
     apply,
   );
   $('proposal').hidden = false;

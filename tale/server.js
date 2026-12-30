@@ -23,7 +23,7 @@ const cleanName = (v) => String(v ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().sli
 function publicState(db) {
   const names = new Map(db.players.map((p) => [p.id, p.name]));
   return {
-    markets: markets.map(({ id, title, category, options, danger, say }) => ({ id, title, category, options, danger, say, result: db.results[id] || null })),
+    markets: markets.map(({ id, title, category, options, danger, say, note }) => ({ id, title, category, options, danger, say, note, result: db.results[id] || null })),
     players: db.players.map(({ id, name }) => ({ id, name })),
     bets: db.bets.map((b) => ({ ...b, name: names.get(b.playerId) })),
     locked: isLocked(db),
@@ -70,7 +70,7 @@ const adminRoutes = {
     if (!body.winner) delete db.results[market.id];
     else if (body.winner === 'void' || market.options.some((o) => o.id === body.winner)
       // Ord uden Nej-knap skal stadig kunne afgøres som ikke sagt.
-      || (body.winner === 'nej' && market.rule?.type === 'mentions')) db.results[market.id] = body.winner;
+      || (body.winner === 'nej' && ['mentions', 'all'].includes(market.rule?.type))) db.results[market.id] = body.winner;
     else throw new Fail('Ukendt udfald');
     return { ok: true };
   },

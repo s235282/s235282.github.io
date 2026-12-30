@@ -77,3 +77,4 @@ th { color: var(--dim); font-size: .75rem; font-weight: 500; }
 th:first-child, td:first-child { text-align: left; }
 tr.me td { color: var(--gold); }
 #msg { z-index: 4; top: .5rem; bottom: auto; }
+.market .title small { font-size: .75rem; }

@@ -167,12 +167,42 @@ Hr. Stig|250|hr. stig`,
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9æøåé]+/g, '-');
 
 const words = Object.entries(LIST).flatMap(([category, block]) =>
-  block.trim().split('\n').map((line) => {
+  block.trim().split('\n')
+  // Ord med liste-odds under laveste trin er for sikre til at stå alene; de indgår i stedet i kombier.
+  .filter((line) => Number(line.split('|')[1]) >= LADDER[0])
+  .map((line) => {
     const [name, listed, terms] = line.split('|');
     const options = [option('ja', 'Ja', snap(Number(listed)))];
     return { id: slug(name), category, title: name, options, rule: { type: 'mentions', words: terms.split(',') } };
   }),
 );
+
+// Kombier: alle dele skal nævnes. Hver del har sine egne søgeord.
+const combo = (id, title, odds, parts, note) => ({
+  id, title, note, category: 'Kombinationer', say: Object.keys(parts),
+  options: [option('ja', 'Ja', odds)],
+  rule: { type: 'all', groups: Object.values(parts) },
+});
+const combos = [
+  combo('kombi-sikre', 'Safe bets', 1.33, {
+    'Gud bevare Danmark': ['gud bevare danmark'],
+    'Udsendte': ['udsendt*'],
+    'Krig': ['krig', 'krigen', 'krige', 'krigens'],
+    'Fred': ['fred', 'freden', 'fredens'],
+  }),
+  combo('kombi-geopolitik', 'Geopolitik', 1.5, {
+    'Grønland': ['grønland*'],
+    'Færøerne': ['færø*'],
+    'Europa': ['europa*'],
+    'Ukraine': ['ukrain*'],
+  }),
+  combo('kombi-familie', 'Familien', 2, {
+    'Dronning Margrethe': ['dronning margrethe*', 'mor'],
+    'Dronning Mary': ['mary', 'marys', 'min hustru', 'min kone', 'min dronning'],
+    'Kronprins Christian': ['kronprins', 'kronprinsen', 'kronprinsens', 'christian', 'christians'],
+    'Isabella': ['isabella*'],
+  }, 'Hver skal nævnes for sig – fx "min mor" og "min hustru" tæller, "hele familien" gør ikke.'),
+];
 
 // Fællesshot: fast indsats på 10 tåre. Bliver bare ét af ordene sagt, tager alle et shot.
 const shot = (id, title, say, terms) => ({
@@ -189,4 +219,4 @@ const shots = [
     ['riemer*', 'vingegaard*', 'christian eriksen*', 'miraklet i portugal', 'hydration break*', 'drikkepause*']),
 ];
 
-module.exports = [...words, ...shots];
+module.exports = [...combos, ...words, ...shots];

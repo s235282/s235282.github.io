@@ -143,6 +143,8 @@ function marketRow(m, mine) {
     card.append(title, oddsButton(m, m.options[0], [el('b', m.result === 'nej' ? 'Ikke sagt' : 'Sats 10')]));
     return card;
   }
+  if (!m.danger && m.say) title.append(el('small', `Alle skal nævnes: ${m.say.join(' + ')}`));
+  if (m.note) title.append(el('small', m.note));
   const row = el('div', '', 'market');
   const odds = el('div', '', 'odds');
   for (const o of m.options)
