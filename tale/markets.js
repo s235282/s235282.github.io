@@ -72,57 +72,30 @@ Kunstig intelligens|1.75|kunstig intelligens,kunstige intelligens
 AI|4|ai
 Skærm|4|skærm*
 Sociale Medier|4|sociale medier*
-ChatGPT|8|chatgpt*
+ChatGPT / Chatbot|8|chatgpt*,chatbot*
 Riemann / Navier-Stokes / Erdős / Langlands|100|riemann*,navier*,erdős*,erdos*,erdös*,langlands*
 AI-agenter|20|ai-agent*
-TikTok|25|tiktok*
-Chatbot|25|chatbot*
-Influencer|25|influencer*
-Youtuber|25|youtuber*
-Fake News|25|fake news
-Datacentre|20|datacent*
-Deepfake|75|deepfake*`,
+Datacentre|20|datacent*`,
   'Sport': `
 Atleter|5|atlet*
-Håndbold|10|håndbold*
-Herrelandsholdet|10|herrelandshold*
 Fodbold|12|fodbold*
-Kvindelandsholdet|20|kvindelandshold*
 VM i fodbold|25|vm i fodbold
 Cykling|15|cykl*,cykel*
 Jonas Vingegaard|75|vingegaard*
 Christian Eriksen|50|christian eriksen*
-AGF|15|agf
-Hydration break|100|hydration break*,drikkepause*
-Sepp Piontek|100|piontek*
-Miraklet i Portugal|250|miraklet i portugal
 Brian Riemer|250|riemer*`,
-  'Helt ude i skoven': `
-Skive|6|skive
-Grenaa|6|grenaa*,grenå*
-Holbæk|6|holbæk*
-Slagelse|8|slagelse*
-Herning|20|herning*
-H.C. Andersens hus|15|h.c. andersens hus
+  'Yolo': `
 Novo Nordisk|50|novo*
 Pokémon kort|20|pokémon*,pokemon*
-Onkel|20|onkel,onklen
-Ulve|20|ulv,ulve,ulven,ulvene
-Problemulv|50|problemulv*
 DNA|20|dna
-Udkantsdanmark|50|udkantsdanmark*
-Det er typisk dansk|50|typisk dansk
-Jernmarker|25|jernmark*
-Alle elsker god stil|100|alle elsker god stil
 Larven fra helvede|100|larven fra helvede
-Sønderthon|150|sønderthon*
-Alle elsker Rasmus|150|alle elsker rasmus
-Clint Eastwood|150|eastwood*
-Lars Løkke|250|løkke*
-Jørn Hjorting|250|hjorting*
-Dolly Parton|250|dolly*,parton*
-Johnny Reimar|250|reimar*
-Hr. Stig|250|hr. stig`,
+Sønderthon|20|sønderthon*
+Alle elsker Rasmus|20|alle elsker rasmus
+Clint Eastwood|20|eastwood*
+Lars Løkke|20|løkke*
+Dolly Parton|20|dolly*,parton*
+Johnny Reimar|20|reimar*
+Hr. Stig|20|hr. stig`,
 };
 
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9æøåé]+/g, '-');

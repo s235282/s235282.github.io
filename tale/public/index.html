@@ -140,7 +140,7 @@ function marketRow(m, mine) {
   if (m.danger) {
     const card = el('div', '', 'shot');
     title.append(el('small', m.say.join(' · ')));
-    card.append(title, oddsButton(m, m.options[0], [el('b', m.result === 'nej' ? 'Ikke sagt' : 'Sats en bunder')]));
+    card.append(title, oddsButton(m, m.options[0], [el('b', m.result === 'nej' ? 'Ikke sagt' : 'Læg en bunder')]));
     return card;
   }
   const row = el('div', '', 'market');
@@ -186,7 +186,7 @@ function renderMarkets() {
     head.onclick = () => { closed.has(c) ? closed.delete(c) : closed.add(c); render(); };
     box.append(head);
     if (folded) return box;
-    if (danger) box.append(el('p', 'Sats en bunder. Bliver bare ét af ordene sagt, tager alle ANDRE et shot.', 'rule'));
+    if (danger) box.append(el('p', 'Læg en bunder. Bliver bare ét af ordene sagt, tager alle ANDRE et shot.', 'rule'));
     box.append(...list.map((m) => marketRow(m, mine)));
     return box;
   }));
