@@ -1,15 +1,21 @@
 // Tæller ord i talen og foreslår resultater.
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-function count(text, words) {
+function match(text, words, flags) {
+  if (!words.length) return 0;
   const alts = words.map((w) => {
     const prefix = w.endsWith('*');
     const body = escape(prefix ? w.slice(0, -1) : w).replace(/ /g, '\\s+');
     return body + (prefix ? '\\p{L}*' : '');
   });
-  const re = new RegExp(`(?<![\\p{L}\\p{N}])(?:${alts.join('|')})(?![\\p{L}\\p{N}])`, 'giu');
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])(?:${alts.join('|')})(?![\\p{L}\\p{N}])`, flags);
   return (text.match(re) || []).length;
 }
+
+// "=ORD" matcher kun med præcis de store/små bogstaver.
+const count = (text, words) =>
+  match(text, words.filter((w) => !w.startsWith('=')), 'giu') +
+  match(text, words.filter((w) => w.startsWith('=')).map((w) => w.slice(1)), 'gu');
 
 function propose(markets, text) {
   return markets.filter((m) => m.rule).map((m) => {

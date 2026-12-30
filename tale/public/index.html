@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Nytårstalen – tåre-væddemål</title>
 <link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👑</text></svg>">
 </head>
 <body class="play">
 <header>
@@ -26,7 +27,6 @@
     <div id="cats" class="chips"></div>
     <details class="help"><summary>Sådan spiller du</summary>
       <p>Du spiller på, at ordet bliver sagt. Tryk på et odds, vælg hvor mange tåre du sætter, og tryk <b>Placér spil</b>.</p>
-      <p>Odds 1,50 spilles i spring af 2 tåre og 1,33 i spring af 3.</p>
       <p>Vinder du, uddeler du indsats × (odds − 1) tåre, dog højst <span id="maxwin"></span> pr. spil. Taber du, drikker du din indsats.</p>
     </details>
     <div id="markets"></div>
@@ -59,10 +59,13 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text ?? '', className: cls ?? '' });
 const num = (n) => String(n).replace('.', ',');
 const odd = (n) => n.toFixed(2).replace('.', ',');
+// Fællesshot har odds 0, og indsatsen hedder en bunder.
+const stake = (b) => (b.odds === 0 ? 'en bunder' : taar(b.sips));
+const openRules = new Set();
 const taar = (n) => `${n} ${n === 1 ? 'tår' : 'tåre'}`;
 // Fair gevinst: indsats × (odds − 1).
 // Fællesshot har odds 0: der er ingen tåre at uddele.
-const win = (sips, odds) => !odds ? 0 : Math.min(state.maxWin, Math.round(sips * (odds - 1)));
+const win = (sips, odds) => !odds ? 0 : Math.min(state.maxWin, Math.floor(sips * (odds - 1) + 0.05));
 const sum = (list) => list.reduce((s, b) => s + b.sips, 0);
 let me = JSON.parse(localStorage.getItem('tale-me') || 'null');
 let state, busy = false, timer, tab = 'play', cat = '', open = true;
@@ -133,23 +136,32 @@ function oddsButton(m, o, text) {
 function marketRow(m, mine) {
   const own = sum(mine.filter((b) => b.marketId === m.id));
   const title = el('div', m.title, 'title');
-  const min = m.options[0].unit;
-  if (!m.danger && min > 1) title.append(el('em', `min. ${min}`));
-  if (own) title.append(el('em', `dig: ${own}`, 'gold'));
+  if (own) title.append(el('em', m.danger ? 'du er med' : `dig: ${own}`, 'gold'));
   if (m.result === 'void') title.append(el('em', 'annulleret'));
   if (m.danger) {
     const card = el('div', '', 'shot');
     title.append(el('small', m.say.join(' · ')));
-    card.append(title, oddsButton(m, m.options[0], [el('b', m.result === 'nej' ? 'Ikke sagt' : 'Sats 10')]));
+    card.append(title, oddsButton(m, m.options[0], [el('b', m.result === 'nej' ? 'Ikke sagt' : 'Sats en bunder')]));
     return card;
   }
-  if (!m.danger && m.say) title.append(el('small', `Alle skal nævnes: ${m.say.join(' + ')}`));
-  if (m.note) title.append(el('small', m.note));
   const row = el('div', '', 'market');
+  // Kombier: tryk på navnet for at folde reglerne ud.
+  let head = title;
+  if (m.say) {
+    const open = openRules.has(m.id);
+    head = el('button', '', 'title rules');
+    head.append(`${open ? '▾' : '▸'} `, ...title.childNodes);
+    head.setAttribute('aria-expanded', open);
+    head.onclick = () => { open ? openRules.delete(m.id) : openRules.add(m.id); render(); };
+    if (open) {
+      head.append(el('small', `Alle skal nævnes: ${m.say.join(' + ')}`));
+      if (m.note) head.append(el('small', m.note));
+    }
+  }
   const odds = el('div', '', 'odds');
   for (const o of m.options)
     odds.append(oddsButton(m, o, [el('b', odd(o.odds))]));
-  row.append(title, odds);
+  row.append(head, odds);
   return row;
 }
 
@@ -177,7 +189,7 @@ function renderMarkets() {
     head.onclick = () => { closed.has(c) ? closed.delete(c) : closed.add(c); render(); };
     box.append(head);
     if (folded) return box;
-    if (danger) box.append(el('p', 'Sats en bunder (10 tåre). Bliver bare ét af ordene sagt, tager ALLE et shot.', 'rule'));
+    if (danger) box.append(el('p', 'Sats en bunder. Bliver bare ét af ordene sagt, tager alle ANDRE et shot.', 'rule'));
     box.append(...list.map((m) => marketRow(m, mine)));
     return box;
   }) : [el('p', 'Ingen ord matcher din søgning', 'dim')]));
@@ -189,7 +201,9 @@ function renderSlip() {
   $('slip').hidden = !slip.size;
   document.body.classList.toggle('has-slip', !!slip.size);
   if (!slip.size) return;
-  const staked = sum([...slip.values()]);
+  const shots = [...slip.keys()].filter((id) => market(id).danger).length;
+  const sips = sum([...slip].filter(([id]) => !market(id).danger).map(([, p]) => p));
+  const staked = [sips ? taar(sips) : '', shots ? `${shots} ${shots === 1 ? 'bunder' : 'bundere'}` : ''].filter(Boolean).join(' + ');
   let best = 0;
   $('picks').replaceChildren(...[...slip].map(([id, p]) => {
     const m = market(id), o = m.options.find((x) => x.id === p.optionId);
@@ -198,7 +212,7 @@ function renderSlip() {
     best += gain;
     const li = el('li');
     const info = el('div', '', 'title');
-    info.append(el('strong', m.danger ? `☠️ ${m.title}` : `${o.label} @ ${odd(o.odds)}`), el('small', m.danger ? 'Fællesshot' : m.title), el('small', m.danger ? 'Vind: alle tager et shot' : `Vind: uddel ${taar(gain)}`, 'gold'));
+    info.append(el('strong', m.danger ? `☠️ ${m.title}` : `${o.label} @ ${odd(o.odds)}`), el('small', m.danger ? 'Fællesshot' : m.title), el('small', m.danger ? 'Vind: alle andre tager et shot' : `Vind: uddel ${taar(gain)}`, 'gold'));
     const step = el('div', '', 'step');
     const button = (label, aria, disabled, fn) => {
       const b = el('button', label);
@@ -208,22 +222,23 @@ function renderSlip() {
       b.onclick = () => { fn(); render(); };
       return b;
     };
-    step.append(
-      button('−', 'Færre tåre', m.danger || p.sips <= unit, () => (p.sips -= unit)),
+    if (m.danger) step.append(el('b', '1 bunder'));
+    else step.append(
+      button('−', 'Færre tåre', p.sips <= unit, () => (p.sips -= unit)),
       el('b', p.sips),
-      button('+', 'Flere tåre', m.danger, () => (p.sips += unit)),
-      button('✕', 'Fjern', false, () => slip.delete(id)));
+      button('+', 'Flere tåre', false, () => (p.sips += unit)));
+    step.append(button('✕', 'Fjern', false, () => slip.delete(id)));
     li.append(info, step);
     return li;
   }));
-  $('sliptitle').textContent = `Kupon (${slip.size}) · ${taar(staked)}`;
+  $('sliptitle').textContent = `Kupon (${slip.size}) · ${staked}`;
   $('chevron').textContent = open ? '▾' : '▴';
   $('sliphead').setAttribute('aria-expanded', open);
   $('slipbody').hidden = !open;
-  $('total').textContent = `Indsats ${taar(staked)} · mulig gevinst: uddel ${taar(best)}`;
+  $('total').textContent = `Indsats ${staked}${best ? ` · mulig gevinst: uddel ${taar(best)}` : ''}`;
   $('name').hidden = !!me;
   $('submit').disabled = busy;
-  $('submit').textContent = busy ? 'Placerer…' : `Placér spil · ${taar(staked)}`;
+  $('submit').textContent = busy ? 'Placerer…' : `Placér spil · ${staked}`;
 }
 
 function renderLists() {
@@ -231,14 +246,14 @@ function renderLists() {
     const m = market(b.marketId);
     const label = m?.options.find((o) => o.id === b.optionId)?.label ?? '?';
     const status = !m?.result ? ['Afventer', ''] : m.result === 'void' ? ['Annulleret', 'dim']
-      : m.result === b.optionId ? [b.odds ? `Vundet · uddel ${win(b.sips, b.odds)}` : 'Alle tager et shot!', 'gold'] : [`Tabt · drik ${b.sips}`, 'lost'];
+      : m.result === b.optionId ? [b.odds ? `Vundet · uddel ${win(b.sips, b.odds)}` : 'Alle andre tager et shot!', 'gold'] : [`Tabt · drik ${b.odds === 0 ? 'en bunder' : b.sips}`, 'lost'];
     return { m, label, status };
   };
   const mine = [...myBets()].reverse().map((b) => {
     const { m, label, status } = line(b);
     const li = el('li', '', 'bet');
     const info = el('div', '', 'title');
-    info.append(el('strong', m?.title ?? 'Fjernet væddemål'), el('small', b.odds ? `${label} @ ${num(b.odds)} · ${taar(b.sips)} · mulig gevinst ${win(b.sips, b.odds)}` : `Fællesshot · ${taar(b.sips)}`));
+    info.append(el('strong', m?.title ?? 'Fjernet væddemål'), el('small', b.odds ? `${label} @ ${num(b.odds)} · ${taar(b.sips)} · mulig gevinst ${win(b.sips, b.odds)}` : `Fællesshot · en bunder`));
     li.append(info, el('span', status[0], status[1]));
     return li;
   });
@@ -262,7 +277,7 @@ function renderLists() {
 
   const feed = [...state.bets].reverse().slice(0, 30).map((b) => {
     const { m, label, status } = line(b);
-    const li = el('li', `${b.name}: ${taar(b.sips)} på ${label} (${b.odds ? num(b.odds) : 'fællesshot'}) – ${m?.title ?? 'fjernet væddemål'}`);
+    const li = el('li', `${b.name}: ${stake(b)} på ${label} (${b.odds ? num(b.odds) : 'fællesshot'}) – ${m?.title ?? 'fjernet væddemål'}`);
     if (m?.result) li.append(el('span', ` · ${status[0]}`, status[1]));
     return li;
   });

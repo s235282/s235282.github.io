@@ -1,13 +1,11 @@
-// Ord og odds. LIST er bookmakerens odds; siden runder dem til nærmeste trin på LADDER,
-// så der kun spilles til pæne odds, og gevinsten altid går op i hele tåre.
-// Format: Navn|odds|søgeord (komma-adskilt, "ord*" = alle ord der starter sådan)
+// Ord og odds. LIST er bookmakerens odds. Op til 10 vises nærmeste trin på LADDER (ved lige langt: det laveste),
+// over 10 vises bookmakerens odds uændret.
+// Format: Navn|odds|søgeord (komma-adskilt, "ord*" = alle ord der starter sådan, "=ORD" = kun med de store/små bogstaver)
 // Skift ikke et navn efter der er spillet på det.
 const LADDER = [1.33, 1.5, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 // Der spilles kun på, at noget bliver sagt – aldrig imod.
-// Mindste indsats (og spring), så gevinsten bliver et helt antal tåre.
-const UNIT = { 1.33: 3, 1.5: 2 };
-const option = (id, label, odds) => ({ id, label, odds, unit: UNIT[odds] || 1 });
-const snap = (v) => LADDER.reduce((best, x) => (Math.abs(x - v) <= Math.abs(best - v) ? x : best));
+const option = (id, label, odds, unit = 1) => ({ id, label, odds, unit });
+const snap = (v) => (v > 10 ? v : LADDER.reduce((best, x) => (Math.abs(x - v) < Math.abs(best - v) - 1e-9 ? x : best)));
 
 const LIST = {
   'Kongehuset': `
@@ -204,19 +202,19 @@ const combos = [
   }, 'Hver skal nævnes for sig – fx "min mor" og "min hustru" tæller, "hele familien" gør ikke.'),
 ];
 
-// Fællesshot: fast indsats på 10 tåre. Bliver bare ét af ordene sagt, tager alle et shot.
+// Fællesshot: indsatsen er en bunder (tæller som 10 tåre). Bliver bare ét af ordene sagt, tager alle andre et shot.
 const shot = (id, title, say, terms) => ({
   id, title, say, category: 'Fællesshot', danger: true,
-  options: [{ id: 'ja', label: 'Ja', odds: 0, unit: 10 }],
+  options: [option('ja', 'Ja', 0, 10)],
   rule: { type: 'mentions', words: terms },
 });
 const shots = [
   shot('shot-zoomer', 'Zoomer', ['Sønderthon', 'Mogging', 'Looksmaxxing', 'Unc', 'Cooked', 'Six-seven', 'Rizz'],
     ['sønderthon*', 'mogg*', 'looksmaxx*', 'unc', 'cooked', 'six seven', 'six-seven', '6-7', '67', 'rizz']),
-  shot('shot-nostalgi', 'Nostalgi', ['Jørn Hjorting', 'Johnny Reimar', 'Hr. Stig', 'Dolly Parton', 'Clint Eastwood', 'Sepp Piontek'],
-    ['hjorting*', 'reimar*', 'hr. stig', 'dolly*', 'parton*', 'eastwood*', 'piontek*']),
-  shot('shot-sport', 'Sportsnørden', ['Brian Riemer', 'Vingegaard', 'Christian Eriksen', 'Miraklet i Portugal', 'Hydration break'],
-    ['riemer*', 'vingegaard*', 'christian eriksen*', 'miraklet i portugal', 'hydration break*', 'drikkepause*']),
+  shot('shot-nostalgi', 'Pensionisten', ['Hr. Stig', 'Dolly Parton', 'Clint Eastwood', 'Elvis', 'Frank Sinatra', 'Marilyn Monroe'],
+    ['hr. stig', 'dolly*', 'parton*', 'eastwood*', 'elvis*', 'sinatra*', 'marilyn*', 'monroe*']),
+  shot('shot-sport', 'Gymrat', ['Hyrox', 'Protein', 'Kreatin', 'Vingegaard', 'Christian Eriksen', 'VAR', 'Hydration break'],
+    ['hyrox*', 'protein*', 'kreatin*', 'vingegaard*', 'christian eriksen*', '=VAR', 'hydration break*', 'drikkepause*']),
 ];
 
 module.exports = [...combos, ...words, ...shots];
