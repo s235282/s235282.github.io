@@ -186,7 +186,7 @@ function renderMarkets() {
     head.onclick = () => { closed.has(c) ? closed.delete(c) : closed.add(c); render(); };
     box.append(head);
     if (folded) return box;
-    if (danger) box.append(el('p', 'Læg en bunder. Bliver bare ét af ordene sagt, tager alle ANDRE et shot.', 'rule'));
+    if (danger) box.append(el('p', 'Læg en bunder. Bliver bare ét af ordene sagt, tager alle andre et shot.', 'rule'));
     box.append(...list.map((m) => marketRow(m, mine)));
     return box;
   }));

@@ -1,11 +1,12 @@
 // Ord og odds. LIST er bookmakerens odds. Op til 10 vises nærmeste trin på LADDER (ved lige langt: det laveste),
-// over 10 vises bookmakerens odds uændret.
+// over 10 vises bookmakerens odds, dog højst MAX_ODDS.
 // Format: Navn|odds|søgeord (komma-adskilt, "ord*" = alle ord der starter sådan, "=ORD" = kun med de store/små bogstaver)
 // Skift ikke et navn efter der er spillet på det.
 const LADDER = [1.33, 1.5, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 // Der spilles kun på, at noget bliver sagt – aldrig imod.
 const option = (id, label, odds, unit = 1) => ({ id, label, odds, unit });
-const snap = (v) => (v > 10 ? v : LADDER.reduce((best, x) => (Math.abs(x - v) < Math.abs(best - v) - 1e-9 ? x : best)));
+const MAX_ODDS = 20;
+const snap = (v) => (v > 10 ? Math.min(v, MAX_ODDS) : LADDER.reduce((best, x) => (Math.abs(x - v) < Math.abs(best - v) - 1e-9 ? x : best)));
 
 const LIST = {
   'Kongehuset': `
@@ -138,6 +139,9 @@ const combos = [
   }, 'Der refereres individuelt til Dronning Margrethe, Dronning Mary, Kronprins Christian og Isabella.'),
 ];
 
+// Joker: afgøres i hånden på /admin, da gæsterne ikke står i koden.
+const joker = { id: 'joker-gaest', category: 'Yolo', title: 'Joker: Fornavnet på en af gæsterne til stede bliver nævnt', options: [option('ja', 'Ja', 10)] };
+
 // Fællesshot: indsatsen er en bunder (tæller som 10 tåre). Bliver bare ét af ordene sagt, tager alle andre et shot.
 const shot = (id, title, say, terms) => ({
   id, title, say, category: 'Fællesshot', danger: true,
@@ -153,4 +157,4 @@ const shots = [
     ['isen smelter', 'greta*', 'co2-aftryk*', 'co2 aftryk*', 'co₂-aftryk*', 'taylor swift*']),
 ];
 
-module.exports = [...combos, ...words, ...shots];
+module.exports = [...combos, ...words, joker, ...shots];

@@ -70,7 +70,7 @@ const adminRoutes = {
     if (!body.winner) delete db.results[market.id];
     else if (body.winner === 'void' || market.options.some((o) => o.id === body.winner)
       // Ord uden Nej-knap skal stadig kunne afgøres som ikke sagt.
-      || (body.winner === 'nej' && ['mentions', 'all'].includes(market.rule?.type))) db.results[market.id] = body.winner;
+      || (body.winner === 'nej' && market.options.length === 1)) db.results[market.id] = body.winner;
     else throw new Fail('Ukendt udfald');
     return { ok: true };
   },
