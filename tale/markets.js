@@ -199,7 +199,7 @@ const combos = [
     'Dronning Mary': ['mary', 'marys', 'min hustru', 'min kone', 'min dronning'],
     'Kronprins Christian': ['kronprins', 'kronprinsen', 'kronprinsens', 'christian', 'christians'],
     'Isabella': ['isabella*'],
-  }, 'Hver skal nævnes for sig – fx "min mor" og "min hustru" tæller, "hele familien" gør ikke.'),
+  }, 'Der refereres individuelt til Dronning Margrethe, Dronning Mary, Kronprins Christian og Isabella.'),
 ];
 
 // Fællesshot: indsatsen er en bunder (tæller som 10 tåre). Bliver bare ét af ordene sagt, tager alle andre et shot.

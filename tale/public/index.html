@@ -154,8 +154,8 @@ function marketRow(m, mine) {
     head.setAttribute('aria-expanded', open);
     head.onclick = () => { open ? openRules.delete(m.id) : openRules.add(m.id); render(); };
     if (open) {
-      head.append(el('small', `Alle skal nævnes: ${m.say.join(' + ')}`));
-      if (m.note) head.append(el('small', m.note));
+      // Alle led skal ske, så de ganges sammen.
+      head.append(el('small', m.note || m.say.join(' × ')));
     }
   }
   const odds = el('div', '', 'odds');
