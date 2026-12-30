@@ -24,7 +24,7 @@ const cleanName = (v) => String(v ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().sli
 function publicState(db) {
   const names = new Map(db.players.map((p) => [p.id, p.name]));
   return {
-    markets: markets.map(({ id, title, category, options }) => ({ id, title, category, options, result: db.results[id] || null })),
+    markets: markets.map(({ id, title, category, options, danger, say }) => ({ id, title, category, options, danger, say, result: db.results[id] || null })),
     players: db.players.map(({ id, name }) => ({ id, name })),
     bets: db.bets.map((b) => ({ ...b, name: names.get(b.playerId) })),
     locked: isLocked(db),
@@ -57,6 +57,8 @@ const routes = {
     if (!option) throw new Fail('Ukendt væddemål');
     const sips = Number(body.sips);
     if (!Number.isInteger(sips) || sips < 1) throw new Fail('Vælg mindst 1 tår');
+    if (sips % option.unit || (market.danger && sips !== option.unit))
+      throw new Fail(market.danger ? `Fællesshot koster præcis ${option.unit} tåre` : `Odds ${option.odds} spilles i spring af ${option.unit} tåre`);
     const used = db.bets.filter((b) => b.playerId === p.id).reduce((s, b) => s + b.sips, 0);
     if (used + sips > MAX_SIPS) throw new Fail(`Du har kun ${MAX_SIPS - used} tåre tilbage`);
     // Odds gemmes på væddemålet, så senere ændringer ikke påvirker det.
@@ -70,7 +72,9 @@ const adminRoutes = {
     const market = markets.find((m) => m.id === body.marketId);
     if (!market) throw new Fail('Ukendt væddemål');
     if (!body.winner) delete db.results[market.id];
-    else if (body.winner === 'void' || market.options.some((o) => o.id === body.winner)) db.results[market.id] = body.winner;
+    else if (body.winner === 'void' || market.options.some((o) => o.id === body.winner)
+      // Ord uden Nej-knap skal stadig kunne afgøres som ikke sagt.
+      || (body.winner === 'nej' && market.rule?.type === 'mentions')) db.results[market.id] = body.winner;
     else throw new Fail('Ukendt udfald');
     return { ok: true };
   },

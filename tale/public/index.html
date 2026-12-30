@@ -2,51 +2,79 @@
 <html lang="da">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Nytårstalen – tåre-væddemål</title>
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
-<h1>👑 Nytårstalen</h1>
-<p class="dim" id="status">Henter…</p>
-
-<form id="join" class="card" hidden>
-  <h3>Hvem er du?</h3>
-  <div class="row"><input id="name" maxlength="30" placeholder="Dit navn" required><button class="primary">Deltag</button></div>
-</form>
-
-<div id="game" hidden>
-  <div class="bar">
-    <div><strong id="me"></strong> · <span id="left"></span> <button id="logout" class="dim">Skift spiller</button></div>
-    <div class="row" id="stake">
-      <button data-s="1">1 tår</button><button data-s="2">2</button><button data-s="3">3</button><button data-s="5">5</button>
-    </div>
+<body class="play">
+<header>
+  <div class="top">
+    <h1>👑 Nytårstalen</h1>
+    <div id="wallet" hidden><strong id="left"></strong><button id="logout" class="link"></button></div>
   </div>
-  <p class="dim">Vinder du, uddeler du indsats × (odds − 1) tåre, dog højst <span id="maxwin"></span> pr. væddemål. Taber du, drikker du din indsats.</p>
-  <div class="row"><input id="search" type="search" placeholder="Søg efter et ord…"><select id="cat"><option value="">Alle</option><option value="mine">Mine</option></select></div>
-  <div id="markets"></div>
-  <h2>Stillingen</h2>
-  <ul id="board" class="card"></ul>
-  <h2>Alle væddemål</h2>
-  <ul id="feed" class="card"></ul>
-</div>
-<div id="msg" hidden></div>
+  <p class="dim" id="status">Henter…</p>
+  <nav id="tabs">
+    <button data-tab="play" class="on">Spil</button>
+    <button data-tab="mine">Mine spil</button>
+    <button data-tab="board">Stilling</button>
+  </nav>
+</header>
+
+<main>
+  <section id="play">
+    <input id="search" type="search" placeholder="Søg efter et ord…" aria-label="Søg">
+    <div id="cats" class="chips"></div>
+    <details class="help"><summary>Sådan spiller du</summary>
+      <p>Tryk på et odds, vælg hvor mange tåre du sætter, og tryk <b>Placér spil</b>.</p>
+      <p>Odds 1,50 spilles i spring af 2 tåre og 1,33 i spring af 3.</p>
+      <p>Vinder du, uddeler du indsats × (odds − 1) tåre, dog højst <span id="maxwin"></span> pr. spil. Taber du, drikker du din indsats.</p>
+    </details>
+    <div id="markets"></div>
+  </section>
+  <section id="mine" hidden><ul id="mybets" class="card"></ul></section>
+  <section id="board" hidden>
+    <h2>Stillingen</h2>
+    <table class="card"><thead><tr><th>Spiller</th><th>Uddeler</th><th>Drikker</th><th>I spil</th></tr></thead><tbody id="ranks"></tbody></table>
+    <h2>Seneste spil</h2>
+    <ul id="feed" class="card"></ul>
+  </section>
+</main>
+
+<aside id="slip" hidden>
+  <button id="sliphead" aria-expanded="true"><span id="sliptitle"></span><span id="chevron"></span></button>
+  <div id="slipbody">
+    <ul id="picks"></ul>
+    <p id="total" class="dim"></p>
+    <form id="place">
+      <input id="name" maxlength="30" placeholder="Skriv dit navn" aria-label="Dit navn" autocomplete="nickname">
+      <button id="submit" class="primary">Placér spil</button>
+    </form>
+    <p class="dim small">Et placeret spil kan ikke fortrydes.</p>
+  </div>
+</aside>
+<div id="msg" role="status" hidden></div>
 
 <script>
 const $ = (id) => document.getElementById(id);
 const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text ?? '', className: cls ?? '' });
 const num = (n) => String(n).replace('.', ',');
+const odd = (n) => n.toFixed(2).replace('.', ',');
 const taar = (n) => `${n} ${n === 1 ? 'tår' : 'tåre'}`;
 // Fair gevinst: indsats × (odds − 1).
-const win = (sips, odds) => Math.min(state.maxWin, Math.round(sips * (odds - 1)));
+// Fællesshot har odds 0: der er ingen tåre at uddele.
+const win = (sips, odds) => !odds ? 0 : Math.min(state.maxWin, Math.round(sips * (odds - 1)));
+const sum = (list) => list.reduce((s, b) => s + b.sips, 0);
 let me = JSON.parse(localStorage.getItem('tale-me') || 'null');
-let state, stake = 1, busy = false, timer;
+let state, busy = false, timer, tab = 'play', cat = '', open = true;
+const closed = new Set();
+// Kuponen: marketId → { optionId, sips }. Højst ét valg pr. væddemål.
+const slip = new Map();
 
 function toast(text) {
   $('msg').textContent = text;
   $('msg').hidden = false;
   clearTimeout(timer);
-  timer = setTimeout(() => ($('msg').hidden = true), 3000);
+  timer = setTimeout(() => ($('msg').hidden = true), 3500);
 }
 
 async function api(path, body) {
@@ -68,95 +96,238 @@ async function refresh() {
 
 function logout() { localStorage.removeItem('tale-me'); me = null; render(); }
 
-function render() {
-  if (!state) return;
-  // Spilleren kan være væk, hvis databasen er nulstillet; navnet kan være rettet af admin.
-  const player = me && state.players.find((p) => p.id === me.id);
-  if (me && !player) return logout();
-  $('join').hidden = !!me;
-  $('game').hidden = !me;
-  $('status').textContent = state.locked
-    ? 'Der er lukket for væddemål. Skål! 🥂'
-    : `Lukker ${new Date(state.deadline).toLocaleString('da-DK', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}`;
-  if (!me) return;
+const myBets = () => (me ? state.bets.filter((b) => b.playerId === me.id) : []);
+const left = () => state.maxSips - sum(myBets());
+const market = (id) => state.markets.find((m) => m.id === id);
 
-  const mine = state.bets.filter((b) => b.playerId === me.id);
-  const left = state.maxSips - mine.reduce((s, b) => s + b.sips, 0);
-  $('me').textContent = player.name;
-  $('left').textContent = `${taar(left)} tilbage`;
-  for (const b of $('stake').children) b.classList.toggle('on', +b.dataset.s === stake);
+function closing() {
+  if (state.locked) return 'Der er lukket for spil. Skål! 🥂';
+  const at = new Date(state.deadline).toLocaleString('da-DK', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
+  const min = Math.max(0, Math.floor((state.deadline - Date.now()) / 60000));
+  const d = Math.floor(min / 1440), h = Math.floor(min % 1440 / 60), m = min % 60;
+  // min er 0, hvis admin har genåbnet efter fristen.
+  return min ? `Lukker om ${d ? d + ' d ' : ''}${d || h ? h + ' t ' : ''}${m} min · ${at}` : 'Åbent for spil';
+}
 
-  $('maxwin').textContent = state.maxWin;
-  if ($('cat').options.length === 2)
-    for (const c of new Set(state.markets.map((m) => m.category))) $('cat').add(new Option(c, c));
+const unitOf = (id, optionId) => market(id).options.find((o) => o.id === optionId).unit;
+
+function toggle(m, o) {
+  if (slip.get(m.id)?.optionId === o.id) slip.delete(m.id);
+  else {
+    const free = left() - sum([...slip].filter(([id]) => id !== m.id).map(([, p]) => p));
+    if (free < o.unit) return toast(`Det kræver ${taar(o.unit)} – du har ${taar(Math.max(0, free))} fri`);
+    slip.set(m.id, { optionId: o.id, sips: o.unit });
+    open = true;
+  }
+  render();
+}
+
+function oddsButton(m, o, text) {
+  const picked = slip.get(m.id)?.optionId === o.id;
+  const btn = el('button', '', m.result === o.id ? 'win' : picked ? 'on' : '');
+  btn.append(...text);
+  btn.setAttribute('aria-pressed', picked);
+  btn.setAttribute('aria-label', `${m.title}: ${o.label}${o.odds ? ' til odds ' + odd(o.odds) : ''}`);
+  btn.disabled = state.locked || !!m.result;
+  btn.onclick = () => toggle(m, o);
+  return btn;
+}
+
+function marketRow(m, mine) {
+  const own = sum(mine.filter((b) => b.marketId === m.id));
+  const title = el('div', m.title, 'title');
+  const min = m.options[0].unit;
+  if (!m.danger && min > 1) title.append(el('em', `min. ${min}`));
+  if (own) title.append(el('em', `dig: ${own}`, 'gold'));
+  if (m.result === 'void') title.append(el('em', 'annulleret'));
+  if (m.danger) {
+    const card = el('div', '', 'shot');
+    title.append(el('small', m.say.join(' · ')));
+    card.append(title, oddsButton(m, m.options[0], [el('b', m.result === 'nej' ? 'Ikke sagt' : 'Sats 10')]));
+    return card;
+  }
+  const row = el('div', '', 'market');
+  const odds = el('div', '', 'odds');
+  // Ja/Nej står i kolonneoverskriften; andre udfald skrives på knappen.
+  for (const o of m.options)
+    odds.append(oddsButton(m, o, [...(o.label === 'Ja' || o.label === 'Nej' ? [] : [el('span', o.label)]), el('b', odd(o.odds))]));
+  row.append(title, odds);
+  return row;
+}
+
+function renderMarkets() {
   const q = $('search').value.trim().toLocaleLowerCase('da');
-  const cat = $('cat').value;
-  const shown = state.markets.filter((m) =>
-    (!q || m.title.toLocaleLowerCase('da').includes(q)) &&
-    (!cat || (cat === 'mine' ? mine.some((b) => b.marketId === m.id) : m.category === cat)));
-  let heading;
-  $('markets').replaceChildren(...shown.flatMap((m) => {
-    const card = el('div', '', 'card');
-    const row = el('div', '', 'row');
-    for (const o of m.options) {
-      const own = mine.filter((b) => b.marketId === m.id && b.optionId === o.id).reduce((s, b) => s + b.sips, 0);
-      const btn = el('button', `${o.label} · ${num(o.odds)}${own ? ` (dig: ${own})` : ''}`, m.result === o.id ? 'win' : own ? 'on' : '');
-      btn.disabled = state.locked || !!m.result;
-      btn.onclick = () => bet(m, o);
-      row.append(btn);
-    }
-    card.append(el('h3', m.title + (m.result === 'void' ? ' (annulleret)' : '')), row);
-    if (m.category === heading) return [card];
-    heading = m.category;
-    return [el('h2', heading), card];
+  const cats = [...new Set(state.markets.map((m) => m.category))];
+  const scroll = $('cats').scrollLeft;
+  $('cats').replaceChildren(...['', ...cats].map((c) => {
+    const b = el('button', c === 'Fællesshot' ? '☠️ Fællesshot' : c || 'Alle', c === cat ? 'on' : '');
+    b.onclick = () => { cat = c; render(); scrollTo(0, 0); };
+    return b;
   }));
+  $('cats').scrollLeft = scroll;
+  const mine = myBets();
+  const hit = (m) => !q || [m.title, ...(m.say ?? [])].some((t) => t.toLocaleLowerCase('da').includes(q));
+  const shown = state.markets.filter((m) => hit(m) && (!cat || m.category === cat));
+  const groups = cats.map((c) => [c, shown.filter((m) => m.category === c)]).filter(([, list]) => list.length);
+  $('markets').replaceChildren(...(groups.length ? groups.map(([c, list]) => {
+    const danger = list[0].danger;
+    const folded = closed.has(c) && !q && !cat;
+    const box = el('div', '', danger ? 'group danger' : 'group');
+    const head = el('button', '', 'ghead');
+    head.append(el('span', `${folded ? '▸' : '▾'} ${danger ? '☠️ Fællesshot – farlig zone' : c}`));
+    if (!folded && !danger && c !== 'Specialer') {
+      const cols = el('span', '', 'cols');
+      cols.append(el('span', 'Ja'), el('span', 'Nej'));
+      head.append(cols);
+    }
+    head.setAttribute('aria-expanded', !folded);
+    head.onclick = () => { closed.has(c) ? closed.delete(c) : closed.add(c); render(); };
+    box.append(head);
+    if (folded) return box;
+    if (danger) box.append(el('p', 'Sats en bunder (10 tåre). Bliver bare ét af ordene sagt, tager ALLE et shot.', 'rule'));
+    box.append(...list.map((m) => marketRow(m, mine)));
+    return box;
+  }) : [el('p', 'Ingen ord matcher din søgning', 'dim')]));
+}
+
+function renderSlip() {
+  // Fjern valg, der ikke længere kan spilles.
+  for (const id of slip.keys()) if (state.locked || !market(id) || market(id).result) slip.delete(id);
+  $('slip').hidden = !slip.size;
+  document.body.classList.toggle('has-slip', !!slip.size);
+  if (!slip.size) return;
+  const staked = sum([...slip.values()]);
+  const free = left() - staked;
+  let best = 0;
+  $('picks').replaceChildren(...[...slip].map(([id, p]) => {
+    const m = market(id), o = m.options.find((x) => x.id === p.optionId);
+    const unit = o.unit;
+    const gain = win(p.sips, o.odds);
+    best += gain;
+    const li = el('li');
+    const info = el('div', '', 'title');
+    info.append(el('strong', m.danger ? `☠️ ${m.title}` : `${o.label} @ ${odd(o.odds)}`), el('small', m.danger ? 'Fællesshot' : m.title), el('small', m.danger ? 'Vind: alle tager et shot' : `Vind: uddel ${taar(gain)}`, 'gold'));
+    const step = el('div', '', 'step');
+    const button = (label, aria, disabled, fn) => {
+      const b = el('button', label);
+      b.type = 'button';
+      b.setAttribute('aria-label', aria);
+      b.disabled = disabled || busy;
+      b.onclick = () => { fn(); render(); };
+      return b;
+    };
+    step.append(
+      button('−', 'Færre tåre', m.danger || p.sips <= unit, () => (p.sips -= unit)),
+      el('b', p.sips),
+      button('+', 'Flere tåre', m.danger || free < unit, () => (p.sips += unit)),
+      button('✕', 'Fjern', false, () => slip.delete(id)));
+    li.append(info, step);
+    return li;
+  }));
+  $('sliptitle').textContent = `Kupon (${slip.size}) · ${taar(staked)}`;
+  $('chevron').textContent = open ? '▾' : '▴';
+  $('sliphead').setAttribute('aria-expanded', open);
+  $('slipbody').hidden = !open;
+  $('total').textContent = free < 0 ? `Du har kun ${taar(Math.max(0, left()))} tilbage` : `Indsats ${taar(staked)} · mulig gevinst: uddel ${taar(best)}`;
+  $('name').hidden = !!me;
+  $('submit').disabled = busy || free < 0;
+  $('submit').textContent = busy ? 'Placerer…' : `Placér spil · ${taar(staked)}`;
+}
+
+function renderLists() {
+  const line = (b) => {
+    const m = market(b.marketId);
+    const label = m?.options.find((o) => o.id === b.optionId)?.label ?? '?';
+    const status = !m?.result ? ['Afventer', ''] : m.result === 'void' ? ['Annulleret', 'dim']
+      : m.result === b.optionId ? [b.odds ? `Vundet · uddel ${win(b.sips, b.odds)}` : 'Alle tager et shot!', 'gold'] : [`Tabt · drik ${b.sips}`, 'lost'];
+    return { m, label, status };
+  };
+  const mine = [...myBets()].reverse().map((b) => {
+    const { m, label, status } = line(b);
+    const li = el('li', '', 'bet');
+    const info = el('div', '', 'title');
+    info.append(el('strong', m?.title ?? 'Fjernet væddemål'), el('small', b.odds ? `${label} @ ${num(b.odds)} · ${taar(b.sips)} · mulig gevinst ${win(b.sips, b.odds)}` : `Fællesshot · ${taar(b.sips)}`));
+    li.append(info, el('span', status[0], status[1]));
+    return li;
+  });
+  $('mybets').replaceChildren(...(mine.length ? mine : [el('li', me ? 'Du har ingen spil endnu' : 'Placér dit første spil, så dukker det op her', 'dim')]));
 
   const rows = state.players.map((p) => {
-    const t = { name: p.name, give: 0, drink: 0, open: 0 };
+    const t = { id: p.id, name: p.name, give: 0, drink: 0, open: 0 };
     for (const b of state.bets.filter((b) => b.playerId === p.id)) {
-      const result = state.markets.find((m) => m.id === b.marketId)?.result;
+      const result = market(b.marketId)?.result;
       if (!result) t.open += b.sips;
       else if (result === b.optionId) t.give += win(b.sips, b.odds);
       else if (result !== 'void') t.drink += b.sips;
     }
     return t;
   }).sort((a, b) => b.give - a.give || a.drink - b.drink);
-  $('board').replaceChildren(...rows.map((t) => el('li', `${t.name}: uddeler ${t.give} · drikker ${t.drink} · i spil ${t.open}`)));
+  $('ranks').replaceChildren(...rows.map((t) => {
+    const tr = el('tr', '', t.id === me?.id ? 'me' : '');
+    tr.append(...[t.name, t.give, t.drink, t.open].map((v) => el('td', v)));
+    return tr;
+  }));
 
-  const feed = [...state.bets].reverse().map((b) => {
-    const m = state.markets.find((x) => x.id === b.marketId);
-    if (!m) return el('li', `${b.name}: ${taar(b.sips)} på et fjernet væddemål`);
-    const mark = !m.result || m.result === 'void' ? '' : m.result === b.optionId ? ' ✅' : ' ❌';
-    return el('li', `${b.name}: ${taar(b.sips)} på ${m.options.find((o) => o.id === b.optionId)?.label} (${num(b.odds)}) – ${m.title}${mark}`);
+  const feed = [...state.bets].reverse().slice(0, 30).map((b) => {
+    const { m, label, status } = line(b);
+    const li = el('li', `${b.name}: ${taar(b.sips)} på ${label} (${b.odds ? num(b.odds) : 'fællesshot'}) – ${m?.title ?? 'fjernet væddemål'}`);
+    if (m?.result) li.append(el('span', ` · ${status[0]}`, status[1]));
+    return li;
   });
-  $('feed').replaceChildren(...(feed.length ? feed : [el('li', 'Ingen væddemål endnu', 'dim')]));
+  $('feed').replaceChildren(...(feed.length ? feed : [el('li', 'Ingen spil endnu', 'dim')]));
 }
 
-async function bet(m, o) {
-  if (busy || !confirm(`${taar(stake)} på "${o.label}" til odds ${num(o.odds)}?\n${m.title}\nVinder du, uddeler du ${taar(win(stake, o.odds))}.\n\nDet kan ikke fortrydes.`)) return;
-  busy = true;
-  try {
-    await api(base + 'api/bet', { secret: me.secret, marketId: m.id, optionId: o.id, sips: stake });
-    toast('Væddemålet er registreret');
-  } catch (e) {
-    toast(e.message);
-    if (e.status === 401) logout();
+function render() {
+  if (!state) return;
+  // Spilleren kan være væk, hvis databasen er nulstillet; navnet kan være rettet af admin.
+  const player = me && state.players.find((p) => p.id === me.id);
+  if (me && !player) return logout();
+  $('status').textContent = closing();
+  $('maxwin').textContent = state.maxWin;
+  $('wallet').hidden = !me;
+  if (me) {
+    $('left').textContent = `${taar(left())} tilbage`;
+    $('logout').textContent = `${player.name} · skift`;
   }
-  busy = false;
-  refresh();
+  for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.tab === tab);
+  for (const id of ['play', 'mine', 'board']) $(id).hidden = id !== tab;
+  renderMarkets();
+  renderSlip();
+  renderLists();
 }
 
-$('join').onsubmit = async (e) => {
+$('place').onsubmit = async (e) => {
   e.preventDefault();
+  if (busy || !slip.size) return;
+  if (!me && !$('name').value.trim()) { $('name').focus(); return toast('Skriv dit navn først'); }
+  busy = true;
+  render();
+  let placed = 0;
   try {
-    me = await api(base + 'api/join', { name: $('name').value });
-    localStorage.setItem('tale-me', JSON.stringify(me));
-    await refresh();
-  } catch (err) { toast(err.message); }
+    if (!me) {
+      me = await api(base + 'api/join', { name: $('name').value });
+      localStorage.setItem('tale-me', JSON.stringify(me));
+    }
+    // Ét ad gangen: det, der lykkes, forsvinder fra kuponen, resten bliver liggende.
+    for (const [marketId, p] of [...slip]) {
+      await api(base + 'api/bet', { secret: me.secret, marketId, optionId: p.optionId, sips: p.sips });
+      slip.delete(marketId);
+      placed++;
+    }
+    toast(placed === 1 ? 'Dit spil er placeret 🥂' : `${placed} spil er placeret 🥂`);
+  } catch (err) {
+    toast((placed ? `${placed} spil placeret. ` : '') + err.message);
+    if (err.status === 401) logout();
+  }
+  await refresh();
+  busy = false;
+  render();
 };
-$('logout').onclick = logout;
-$('search').oninput = $('cat').onchange = render;
-$('stake').onclick = (e) => { if (e.target.dataset.s) { stake = +e.target.dataset.s; render(); } };
+
+$('sliphead').onclick = () => { open = !open; render(); };
+$('tabs').onclick = (e) => { if (e.target.dataset.tab) { tab = e.target.dataset.tab; render(); scrollTo(0, 0); } };
+$('logout').onclick = () => { slip.clear(); logout(); };
+$('search').oninput = render;
 
 refresh();
 setInterval(refresh, 4000);

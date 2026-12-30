@@ -62,7 +62,7 @@ async function refresh() {
   $('markets').replaceChildren(...state.markets.map((m) => {
     const card = el('div', '', 'card');
     const row = el('div', '', 'row');
-    for (const o of [...m.options, { id: 'void', label: 'Annullér' }, { id: '', label: 'Uafgjort' }]) {
+    for (const o of [...m.options, ...(m.options.length === 1 ? [{ id: 'nej', label: 'Nej' }] : []), { id: 'void', label: 'Annullér' }, { id: '', label: 'Uafgjort' }]) {
       const btn = el('button', o.label, (m.result || '') === o.id ? 'on' : '');
       btn.onclick = () => act('result', { marketId: m.id, winner: o.id });
       row.append(btn);

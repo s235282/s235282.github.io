@@ -1,9 +1,14 @@
-// Ord og odds. LIST er bookmakerens odds; siden fjerner selv husets fordel:
-//   fair odds på Ja  = liste-odds ^ MARGIN
-//   fair odds på Nej = fair / (fair - 1)      (vises kun hvis den er mindst 1.2)
+// Ord og odds. LIST er bookmakerens odds; siden runder dem til nærmeste trin på LADDER,
+// så der kun spilles til pæne odds, og gevinsten altid går op i hele tåre.
 // Format: Navn|odds|søgeord (komma-adskilt, "ord*" = alle ord der starter sådan)
 // Skift ikke et navn efter der er spillet på det.
-const MARGIN = 1.12;
+const LADDER = [1.33, 1.5, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+// Odds på Nej for et givent Ja-odds. Ingen Nej-knap ved højere odds.
+const NO = { 1.33: 4, 1.5: 3, 2: 2, 3: 1.5 };
+// Mindste indsats (og spring), så gevinsten bliver et helt antal tåre.
+const UNIT = { 1.33: 3, 1.5: 2 };
+const option = (id, label, odds) => ({ id, label, odds, unit: UNIT[odds] || 1 });
+const snap = (v) => LADDER.reduce((best, x) => (Math.abs(x - v) <= Math.abs(best - v) ? x : best));
 
 const LIST = {
   'Kongehuset': `
@@ -160,24 +165,22 @@ Johnny Reimar|250|reimar*
 Hr. Stig|250|hr. stig`,
 };
 
-const round = (n) => (n < 10 ? Math.round(n * 100) / 100 : Math.round(n));
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9æøåé]+/g, '-');
 
 const words = Object.entries(LIST).flatMap(([category, block]) =>
   block.trim().split('\n').map((line) => {
     const [name, listed, terms] = line.split('|');
-    const fair = Number(listed) ** MARGIN;
-    const options = [{ id: 'ja', label: 'Ja', odds: round(fair) }];
-    const no = fair / (fair - 1);
-    if (no >= 1.2) options.push({ id: 'nej', label: 'Nej', odds: round(no) });
+    const yes = snap(Number(listed));
+    const options = [option('ja', 'Ja', yes)];
+    if (NO[yes]) options.push(option('nej', 'Nej', NO[yes]));
     return { id: slug(name), category, title: name, options, rule: { type: 'mentions', words: terms.split(',') } };
   }),
 );
 
 // Specialer: odds er vores egne gæt.
 const two = (a, b, oddsA, oddsB) => [
-  { id: a.toLowerCase().split(' ')[0], label: a, odds: oddsA },
-  { id: b.toLowerCase().split(' ')[0], label: b, odds: oddsB },
+  option(a.toLowerCase().split(' ')[0], a, oddsA),
+  option(b.toLowerCase().split(' ')[0], b, oddsB),
 ];
 const specials = [
   { id: 'sammen', title: 'Antal gange "sammen"', options: two('Over 4,5', 'Under 4,5', 2, 2),
@@ -185,7 +188,22 @@ const specials = [
   { id: 'antal-danmark', title: 'Antal gange "Danmark"', options: two('Over 7,5', 'Under 7,5', 2, 2),
     rule: { type: 'count', words: ['danmark', 'danmarks'], line: 7.5 } },
   { id: 'laengde', title: 'Varer talen over 12 minutter?', options: two('Ja', 'Nej', 2, 2) },
-  { id: 'slips', title: 'Har Kongen et blåt slips på?', options: two('Ja', 'Nej', 1.65, 2.5) },
+  { id: 'slips', title: 'Har Kongen et blåt slips på?', options: two('Ja', 'Nej', 1.5, 3) },
 ].map((m) => ({ category: 'Specialer', ...m }));
 
-module.exports = [...specials, ...words];
+// Fællesshot: fast indsats på 10 tåre. Bliver bare ét af ordene sagt, tager alle et shot.
+const shot = (id, title, say, terms) => ({
+  id, title, say, category: 'Fællesshot', danger: true,
+  options: [{ id: 'ja', label: 'Ja', odds: 0, unit: 10 }],
+  rule: { type: 'mentions', words: terms },
+});
+const shots = [
+  shot('shot-zoomer', 'Zoomer', ['Sønderthon', 'Mogging', 'Looksmaxxing', 'Unc', 'Cooked', 'Six-seven', 'Rizz'],
+    ['sønderthon*', 'mogg*', 'looksmaxx*', 'unc', 'cooked', 'six seven', 'six-seven', '6-7', '67', 'rizz']),
+  shot('shot-nostalgi', 'Nostalgi', ['Jørn Hjorting', 'Johnny Reimar', 'Hr. Stig', 'Dolly Parton', 'Clint Eastwood', 'Sepp Piontek'],
+    ['hjorting*', 'reimar*', 'hr. stig', 'dolly*', 'parton*', 'eastwood*', 'piontek*']),
+  shot('shot-sport', 'Sportsnørden', ['Brian Riemer', 'Vingegaard', 'Christian Eriksen', 'Miraklet i Portugal', 'Hydration break'],
+    ['riemer*', 'vingegaard*', 'christian eriksen*', 'miraklet i portugal', 'hydration break*', 'drikkepause*']),
+];
+
+module.exports = [...specials, ...words, ...shots];
