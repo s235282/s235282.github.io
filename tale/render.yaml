@@ -5,6 +5,8 @@ services:
     rootDir: tale
     plan: free
     region: frankfurt
+    domains:
+      - tale.emilseanskovgaard.com
     buildCommand: npm install
     startCommand: npm start
     envVars:
