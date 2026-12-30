@@ -174,10 +174,10 @@ const shot = (id, title, say, terms) => ({
 const shots = [
   shot('shot-zoomer', 'Zoomer', ['Sønderthon', 'Mogging', 'Looksmaxxing', 'Unc', 'Cooked', 'Six-seven', 'Rizz'],
     ['sønderthon*', 'mogg*', 'looksmaxx*', 'unc', 'cooked', 'six seven', 'six-seven', '6-7', '67', 'rizz']),
-  shot('shot-nostalgi', 'Pensionisten', ['Hr. Stig', 'Dolly Parton', 'Clint Eastwood', 'Elvis', 'Frank Sinatra', 'Marilyn Monroe'],
-    ['hr. stig', 'dolly*', 'parton*', 'eastwood*', 'elvis*', 'sinatra*', 'marilyn*', 'monroe*']),
-  shot('shot-sport', 'Gymrat', ['Hyrox', 'Protein', 'Kreatin', 'Vingegaard', 'Christian Eriksen', 'VAR', 'Hydration break'],
-    ['hyrox*', 'protein*', 'kreatin*', 'vingegaard*', 'christian eriksen*', '=VAR', 'hydration break*', 'drikkepause*']),
+  shot('shot-df', "DF'eren", ['Indvandrere', 'Jernmarker', 'Rwanda', 'Flæsk'],
+    ['indvandrer*', 'jernmark*', 'rwanda*', 'flæsk*']),
+  shot('shot-klima', 'Klimakæmperen', ['Isen smelter', 'Greta', 'CO2-aftryk', 'Taylor Swift'],
+    ['isen smelter', 'greta*', 'co2-aftryk*', 'co2 aftryk*', 'co₂-aftryk*', 'taylor swift*']),
 ];
 
 module.exports = [...combos, ...words, ...shots];
