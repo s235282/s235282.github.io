@@ -17,10 +17,6 @@ Isabella|1.25|isabella*
 Josephine|2.5|josephine*
 Vincent|2.5|vincent*
 Prins Joachim|2.5|prins joachim*
-Prinsesse Marie|2.5|prinsesse marie*
-Kong Harald|3|kong harald*
-Kongeskibet|4|kongeskib*
-Amalienborg|6|amalienborg*
 Tronen|12|tronen,trone,tronens
 Det plejede mor at gøre|25|plejede mor*
 Mors dreng|50|mors dreng`,
@@ -32,22 +28,17 @@ Australien|1.5|australi*
 Sydslesvig|1.5|sydslesvig*
 Zelenskyj|1.75|zelensk*
 NATO|1.75|nato*
-Arktis|1.85|arkti*
 Mellemøsten|2.5|mellemøst*
 EU|2.75|eu,eus
 USA|5|usa,usas
-Vietnam|4|vietnam*
-Kina|22|kina,kinas,kinesisk*
 Gaza|12|gaza*
-Island|20|island,islands
 Washington|8|washington*
 Paris|8|paris
 Tyskland|10|tyskland*,tysk,tyske
 Sverige|8|sverige*,svensk*
 Kyiv|10|kyiv*,kiev*
 Donald Trump|20|trump*,donald
-Det hvide hus|25|det hvide hus
-Toldkrig|25|toldkrig*`,
+Det hvide hus|25|det hvide hus`,
   'Alvor': `
 Krig|1.05|krig,krigen,krige,krigens
 Fred|1.25|fred,freden,fredens
@@ -58,44 +49,31 @@ Drone|3|drone*
 Værnepligt|2.5|værnepligt*
 Cyberangreb|4|cyberangreb*
 Hjemmeberedskab|4|hjemmeberedskab*
-Siriuspatruljen|4|sirius*
 Beskyttelsesrum|15|beskyttelsesrum*
 Preppe|10|preppe*,prepper*
 Skyggeflåde|50|skyggeflåde*
 Terror|5|terror*
-Mette Frederiksen|12|mette frederiksen*
-Folketingsvalg|12|folketingsvalg*
-Inflation|10|inflation*`,
+Mette Frederiksen/Slette Mette|12|mette frederiksen*,slette mette*`,
   'Hygge og højtid': `
-Folkefest|12|folkefest*
 Nærvær|7.5|nærvær*
 Kærlighed|2.5|kærlighed*
 Håndværk|2.5|håndværk*
 Dannebrog|3|dannebrog*
 Gud bevare Danmark|1.03|gud bevare danmark
 Juleaften|6|juleaften*
-Rådhusklokkerne|6|rådhusklok*
-Fyrværkeri|12|fyrværkeri*
 Juletræ|15|juletræ*
-Kaffemik|12|kaffemik*
 Hygge|8|hygge*
 Kram|15|kram,krammet,krammer
 Tømmermænd|25|tømmermænd*
 Julekalender|25|julekalender*
-Store Bededag|25|store bededag*
-Uanset hvad|10|uanset hvad
-Helt sikker|15|helt sikker*`,
+Store Bededag|25|store bededag*`,
   'Skærm og tech': `
 Kunstig intelligens|1.75|kunstig intelligens,kunstige intelligens
 AI|4|ai
 Skærm|4|skærm*
 Sociale Medier|4|sociale medier*
 ChatGPT|8|chatgpt*
-Likes|12|likes
-Instagram|15|instagram*
-Scrolle|15|scroll*
-Swipe|20|swipe*
-Smartphone|20|smartphone*
+Riemann / Navier-Stokes / Erdős / Langlands|100|riemann*,navier*,erdős*,erdos*,erdös*,langlands*
 AI-agenter|20|ai-agent*
 TikTok|25|tiktok*
 Chatbot|25|chatbot*
@@ -104,21 +82,6 @@ Youtuber|25|youtuber*
 Fake News|25|fake news
 Datacentre|20|datacent*
 Deepfake|75|deepfake*`,
-  'Ungdomsslang': `
-Six Seven|75|six seven,6-7,67
-GTA 6|75|gta*
-Woke|75|woke
-GOAT / ged|100|goat,ged,geden,geder
-Rizz|100|rizz
-Skibidi|100|skibidi
-AI-slop|100|ai-slop,slop
-Aura-farming|100|aura*
-Cooked|100|cooked
-Crash out|100|crash out,crashout
-Locked in|100|locked in,lock in
-Maxxing|100|maxx*,looksmaxx*
-Mogging|100|mogg*
-Unc|100|unc`,
   'Sport': `
 Atleter|5|atlet*
 Håndbold|10|håndbold*
