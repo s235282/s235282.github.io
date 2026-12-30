@@ -308,7 +308,13 @@ $('place').onsubmit = async (e) => {
   let placed = 0;
   try {
     if (!me) {
-      me = await api(base + 'api/join', { name: $('name').value });
+      const name = $('name').value;
+      me = await api(base + 'api/join', { name }).catch((err) => {
+        if (err.status !== 409) throw err;
+        if (confirm(`${err.message}.\n\nEr det dig? Tryk OK for at fortsætte som den spiller. Ellers tryk Annuller og vælg et andet navn.`))
+          return api(base + 'api/join', { name, existing: true });
+        throw new Error('Vælg et andet navn');
+      });
       localStorage.setItem('tale-me', JSON.stringify(me));
     }
     // Ét ad gangen: det, der lykkes, forsvinder fra kuponen, resten bliver liggende.

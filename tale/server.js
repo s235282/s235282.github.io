@@ -18,7 +18,7 @@ class Fail extends Error {
 
 // locked: null = følg uret, true/false = sat af admin.
 const isLocked = (db) => db.locked ?? Date.now() >= DEADLINE;
-const cleanName = (v) => String(v ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 30);
+const cleanName = (v) => String(v ?? '').normalize('NFC').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 30);
 
 function publicState(db) {
   const names = new Map(db.players.map((p) => [p.id, p.name]));
@@ -33,11 +33,12 @@ function publicState(db) {
 }
 
 const routes = {
-  // Samme navn = samme spiller, så man kan komme ind igen fra en anden telefon.
+  // Et navn kan kun have én spiller. Man kommer kun ind på et taget navn ved at bekræfte, at det er en selv.
   'POST /api/join': (db, body) => {
     const name = cleanName(body.name);
     if (!name) throw new Fail('Skriv dit navn');
     let p = db.players.find((x) => x.name.toLocaleLowerCase('da') === name.toLocaleLowerCase('da'));
+    if (p && !body.existing) throw new Fail(`Navnet "${p.name}" er taget`, 409);
     if (!p) {
       if (db.players.length >= 100) throw new Fail('Der er ikke plads til flere');
       p = { id: crypto.randomUUID(), name, secret: crypto.randomUUID() };
