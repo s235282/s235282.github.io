@@ -23,7 +23,6 @@
 
 <main>
   <section id="play">
-    <input id="search" type="search" placeholder="Søg efter et ord…" aria-label="Søg">
     <div id="cats" class="chips"></div>
     <details class="help"><summary>Sådan spiller du</summary>
       <p>Du spiller på, at ordet bliver sagt. Tryk på et odds, vælg hvor mange tåre du sætter, og tryk <b>Placér spil</b>.</p>
@@ -166,7 +165,6 @@ function marketRow(m, mine) {
 }
 
 function renderMarkets() {
-  const q = $('search').value.trim().toLocaleLowerCase('da');
   const cats = [...new Set(state.markets.map((m) => m.category))];
   const scroll = $('cats').scrollLeft;
   $('cats').replaceChildren(...['', ...cats].map((c) => {
@@ -176,12 +174,11 @@ function renderMarkets() {
   }));
   $('cats').scrollLeft = scroll;
   const mine = myBets();
-  const hit = (m) => !q || [m.title, ...(m.say ?? [])].some((t) => t.toLocaleLowerCase('da').includes(q));
-  const shown = state.markets.filter((m) => hit(m) && (!cat || m.category === cat));
+  const shown = state.markets.filter((m) => !cat || m.category === cat);
   const groups = cats.map((c) => [c, shown.filter((m) => m.category === c)]).filter(([, list]) => list.length);
-  $('markets').replaceChildren(...(groups.length ? groups.map(([c, list]) => {
+  $('markets').replaceChildren(...groups.map(([c, list]) => {
     const danger = list[0].danger;
-    const folded = closed.has(c) && !q && !cat;
+    const folded = closed.has(c) && !cat;
     const box = el('div', '', danger ? 'group danger' : 'group');
     const head = el('button', '', 'ghead');
     head.append(el('span', `${folded ? '▸' : '▾'} ${danger ? '☠️ Fællesshot – farlig zone' : c}`));
@@ -192,7 +189,7 @@ function renderMarkets() {
     if (danger) box.append(el('p', 'Sats en bunder. Bliver bare ét af ordene sagt, tager alle ANDRE et shot.', 'rule'));
     box.append(...list.map((m) => marketRow(m, mine)));
     return box;
-  }) : [el('p', 'Ingen ord matcher din søgning', 'dim')]));
+  }));
 }
 
 function renderSlip() {
@@ -333,7 +330,6 @@ $('place').onsubmit = async (e) => {
 $('sliphead').onclick = () => { open = !open; render(); };
 $('tabs').onclick = (e) => { if (e.target.dataset.tab) { tab = e.target.dataset.tab; render(); scrollTo(0, 0); } };
 $('logout').onclick = () => { slip.clear(); logout(); };
-$('search').oninput = render;
 
 refresh();
 setInterval(refresh, 4000);
