@@ -9,7 +9,6 @@ const { propose, htmlToText } = require('./settle');
 const PORT = process.env.PORT || 3000;
 const ADMIN_KEY = process.env.ADMIN_KEY || '';
 const DEADLINE = Date.parse(process.env.DEADLINE || '2026-12-31T18:00:00+01:00');
-const MAX_SIPS = Number(process.env.MAX_SIPS || 20);
 // Loft over hvor meget ét væddemål kan uddele, så en 250-odds ikke bliver til hundredvis af tåre.
 const MAX_WIN = Number(process.env.MAX_WIN || 30);
 
@@ -29,7 +28,6 @@ function publicState(db) {
     bets: db.bets.map((b) => ({ ...b, name: names.get(b.playerId) })),
     locked: isLocked(db),
     deadline: DEADLINE,
-    maxSips: MAX_SIPS,
     maxWin: MAX_WIN,
   };
 }
@@ -56,11 +54,9 @@ const routes = {
     const option = market?.options.find((o) => o.id === body.optionId);
     if (!option) throw new Fail('Ukendt væddemål');
     const sips = Number(body.sips);
-    if (!Number.isInteger(sips) || sips < 1) throw new Fail('Vælg mindst 1 tår');
+    if (!Number.isSafeInteger(sips) || sips < 1) throw new Fail('Vælg mindst 1 tår');
     if (sips % option.unit || (market.danger && sips !== option.unit))
       throw new Fail(market.danger ? `Fællesshot koster præcis ${option.unit} tåre` : `Odds ${option.odds} spilles i spring af ${option.unit} tåre`);
-    const used = db.bets.filter((b) => b.playerId === p.id).reduce((s, b) => s + b.sips, 0);
-    if (used + sips > MAX_SIPS) throw new Fail(`Du har kun ${MAX_SIPS - used} tåre tilbage`);
     // Odds gemmes på væddemålet, så senere ændringer ikke påvirker det.
     db.bets.push({ id: crypto.randomUUID(), playerId: p.id, marketId: market.id, optionId: option.id, sips, odds: option.odds, at: Date.now() });
     return { ok: true };

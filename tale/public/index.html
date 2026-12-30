@@ -10,7 +10,7 @@
 <header>
   <div class="top">
     <h1>👑 Nytårstalen</h1>
-    <div id="wallet" hidden><strong id="left"></strong><button id="logout" class="link"></button></div>
+    <div id="wallet" hidden><button id="logout" class="link"></button></div>
   </div>
   <p class="dim" id="status">Henter…</p>
   <nav id="tabs">
@@ -97,7 +97,6 @@ async function refresh() {
 function logout() { localStorage.removeItem('tale-me'); me = null; render(); }
 
 const myBets = () => (me ? state.bets.filter((b) => b.playerId === me.id) : []);
-const left = () => state.maxSips - sum(myBets());
 const market = (id) => state.markets.find((m) => m.id === id);
 
 function closing() {
@@ -114,8 +113,6 @@ const unitOf = (id, optionId) => market(id).options.find((o) => o.id === optionI
 function toggle(m, o) {
   if (slip.get(m.id)?.optionId === o.id) slip.delete(m.id);
   else {
-    const free = left() - sum([...slip].filter(([id]) => id !== m.id).map(([, p]) => p));
-    if (free < o.unit) return toast(`Det kræver ${taar(o.unit)} – du har ${taar(Math.max(0, free))} fri`);
     slip.set(m.id, { optionId: o.id, sips: o.unit });
     open = true;
   }
@@ -191,7 +188,6 @@ function renderSlip() {
   document.body.classList.toggle('has-slip', !!slip.size);
   if (!slip.size) return;
   const staked = sum([...slip.values()]);
-  const free = left() - staked;
   let best = 0;
   $('picks').replaceChildren(...[...slip].map(([id, p]) => {
     const m = market(id), o = m.options.find((x) => x.id === p.optionId);
@@ -213,7 +209,7 @@ function renderSlip() {
     step.append(
       button('−', 'Færre tåre', m.danger || p.sips <= unit, () => (p.sips -= unit)),
       el('b', p.sips),
-      button('+', 'Flere tåre', m.danger || free < unit, () => (p.sips += unit)),
+      button('+', 'Flere tåre', m.danger, () => (p.sips += unit)),
       button('✕', 'Fjern', false, () => slip.delete(id)));
     li.append(info, step);
     return li;
@@ -222,9 +218,9 @@ function renderSlip() {
   $('chevron').textContent = open ? '▾' : '▴';
   $('sliphead').setAttribute('aria-expanded', open);
   $('slipbody').hidden = !open;
-  $('total').textContent = free < 0 ? `Du har kun ${taar(Math.max(0, left()))} tilbage` : `Indsats ${taar(staked)} · mulig gevinst: uddel ${taar(best)}`;
+  $('total').textContent = `Indsats ${taar(staked)} · mulig gevinst: uddel ${taar(best)}`;
   $('name').hidden = !!me;
-  $('submit').disabled = busy || free < 0;
+  $('submit').disabled = busy;
   $('submit').textContent = busy ? 'Placerer…' : `Placér spil · ${taar(staked)}`;
 }
 
@@ -280,7 +276,6 @@ function render() {
   $('maxwin').textContent = state.maxWin;
   $('wallet').hidden = !me;
   if (me) {
-    $('left').textContent = `${taar(left())} tilbage`;
     $('logout').textContent = `${player.name} · skift`;
   }
   for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.tab === tab);
