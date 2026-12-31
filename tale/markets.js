@@ -149,7 +149,7 @@ const shot = (id, title, say, terms) => ({
   rule: { type: 'mentions', words: terms },
 });
 const shots = [
-  shot('shot-zoomer', 'Zoomer', ['Sønderthon', 'Mogging', 'Looksmaxxing', 'Unc', 'Cooked', 'Six-seven', 'Rizz'],
+  shot('shot-zoomer', 'Zoomer-Pakken', ['Sønderthon', 'Mogging', 'Looksmaxxing', 'Unc', 'Cooked', 'Six-seven', 'Rizz'],
     ['sønderthon*', 'mogg*', 'looksmaxx*', 'unc', 'cooked', 'six seven', 'six-seven', '6-7', '67', 'rizz']),
   shot('shot-df', "DF'eren", ['Indvandrere', 'Jernmarker', 'Rwanda', 'Flæsk'],
     ['indvandrer*', 'jernmark*', 'rwanda*', 'flæsk*']),
