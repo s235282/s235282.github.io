@@ -15,7 +15,7 @@ const MAX_WIN = Number(process.env.MAX_WIN || 30);
 // Automatisk hentning: ét opslag i minuttet fra AUTO_FROM og tre timer frem, indtil talen er fundet.
 const SPEECH_URL = process.env.SPEECH_URL || 'https://www.kongehuset.dk/nyheder/laes-h-m-kongens-nytaarstale-2026';
 const TEST_URL = 'https://www.kongehuset.dk/nyheder/laes-h-m-kongens-nytaarstale-2025';
-const AUTO_FROM = Date.parse(process.env.AUTO_FROM || '2026-12-31T18:18:00+01:00');
+const AUTO_FROM = Date.parse(process.env.AUTO_FROM || '2026-12-31T18:16:00+01:00');
 const AUTO_UNTIL = AUTO_FROM + 3 * 60 * 60 * 1000;
 
 class Fail extends Error {
