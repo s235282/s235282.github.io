@@ -11,7 +11,6 @@ module.exports = async function openStore() {
     pool.on('error', (e) => console.error('pg:', e.message));
     await pool.query('CREATE TABLE IF NOT EXISTS tale (id int PRIMARY KEY, data jsonb NOT NULL)');
     await pool.query('INSERT INTO tale VALUES (1, $1) ON CONFLICT DO NOTHING', [empty()]);
-    await pool.query(`UPDATE tale SET data = data || '{"players": [], "bets": [], "reset": "2026-12-31-players"}'::jsonb WHERE id = 1 AND data->>'reset' IS DISTINCT FROM '2026-12-31-players'`);
     return {
       kind: 'postgres',
       async read() {
