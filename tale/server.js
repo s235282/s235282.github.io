@@ -12,6 +12,11 @@ const ADMIN_KEY = process.env.ADMIN_KEY || '';
 const DEADLINE = Date.parse(process.env.DEADLINE || '2026-12-31T18:00:00+01:00');
 // Loft over hvor meget ét væddemål kan uddele, så en 250-odds ikke bliver til hundredvis af tåre.
 const MAX_WIN = Number(process.env.MAX_WIN || 30);
+// Automatisk hentning: ét opslag i minuttet fra AUTO_FROM og tre timer frem, indtil talen er fundet.
+const SPEECH_URL = process.env.SPEECH_URL || 'https://www.kongehuset.dk/nyheder/laes-h-m-kongens-nytaarstale-2026';
+const TEST_URL = 'https://www.kongehuset.dk/nyheder/laes-h-m-kongens-nytaarstale-2025';
+const AUTO_FROM = Date.parse(process.env.AUTO_FROM || '2026-12-31T18:18:00+01:00');
+const AUTO_UNTIL = AUTO_FROM + 3 * 60 * 60 * 1000;
 
 class Fail extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
@@ -99,7 +104,7 @@ const adminRoutes = {
 };
 
 // Henter talen (kun fra kongehuset.dk/dr.dk) eller bruger indsat tekst. Gemmer intet.
-async function analyze({ url, text }) {
+async function analyze({ url, text }, tries = 3) {
   if (url) {
     const allowed = (u) => u.protocol === 'https:' && /(^|\.)(kongehuset\.dk|dr\.dk)$/.test(u.hostname);
     let target;
@@ -107,7 +112,7 @@ async function analyze({ url, text }) {
     if (!allowed(target)) throw new Fail('Kun links til kongehuset.dk eller dr.dk');
     // Siden kan være presset nytårsaften, så der prøves tre gange.
     let res = null;
-    for (let i = 0; i < 3 && !res?.ok; i++) res = await fetch(target, { signal: AbortSignal.timeout(15000) }).catch(() => null);
+    for (let i = 0; i < tries && !res?.ok; i++) res = await fetch(target, { signal: AbortSignal.timeout(15000) }).catch(() => null);
     if (!res?.ok || !allowed(new URL(res.url))) throw new Fail('Kunne ikke hente siden – indsæt teksten i stedet');
     const html = await res.text();
     text = speechBlock(html) ?? trimSpeech(htmlToText(html));
@@ -124,6 +129,40 @@ async function analyze({ url, text }) {
   } catch (e) {
     console.error(e.message);
     return { text, words, proposals: simple, llm: 'LLM-tjekket fejlede – kun simpelt opslag' };
+  }
+}
+
+// Prøvehentning ved opstart, så man kan se, om kongehuset.dk svarer denne server.
+const status = { from: AUTO_FROM, lastCheck: null, lastResult: null, found: false, test: null };
+async function testFetch() {
+  try {
+    const res = await fetch(TEST_URL, { signal: AbortSignal.timeout(15000) });
+    const words = (speechBlock(await res.text()) ?? '').split(/\s+/).filter(Boolean).length;
+    status.test = { http: res.status, words, ok: res.ok && words >= 300 };
+  } catch (e) {
+    status.test = { ok: false, error: e.message };
+  }
+  console.log('prøvehentning:', JSON.stringify(status.test));
+}
+
+// Gemmer kun et forslag. Intet afgøres, før en person godkender det på /admin.
+let checking = false;
+async function checkSpeech(store) {
+  const now = Date.now();
+  if (checking || now < AUTO_FROM || now > AUTO_UNTIL) return;
+  checking = true;
+  try {
+    if ((await store.read()).auto?.url === SPEECH_URL) { status.found = true; return; }
+    status.lastCheck = now;
+    const result = await analyze({ url: SPEECH_URL }, 1);
+    await store.update((db) => { db.auto = { ...result, url: SPEECH_URL, at: Date.now() }; });
+    status.found = true;
+    status.lastResult = `fundet (${result.words} ord)`;
+  } catch (e) {
+    status.lastResult = e.message;
+  } finally {
+    checking = false;
+    if (status.lastCheck === now) console.log('tale-tjek:', status.lastResult);
   }
 }
 
@@ -150,6 +189,9 @@ const pages = {
 
 (async () => {
   const store = await openStore();
+  testFetch();
+  checkSpeech(store);
+  setInterval(() => checkSpeech(store).catch((e) => console.error(e.message)), 60_000);
   http.createServer(async (req, res) => {
     const send = (status, body) => {
       res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
@@ -164,10 +206,12 @@ const pages = {
         return res.end(fs.readFileSync(path.join(__dirname, 'public', file)));
       }
       const route = `${req.method} ${pathname}`;
+      if (route === 'GET /api/speech') return send(200, { ...status, llm: Boolean(process.env.OPENROUTER_API_KEY) });
       if (route === 'GET /api/state') return send(200, publicState(await store.read()));
 
       const isAdmin = pathname.startsWith('/api/admin/');
       if (isAdmin && (!ADMIN_KEY || req.headers['x-admin-key'] !== ADMIN_KEY)) throw new Fail('Forkert adminkode', 403);
+      if (route === 'POST /api/admin/auto') return send(200, { auto: (await store.read()).auto ?? null });
       if (route === 'POST /api/admin/analyze') return send(200, await analyze(await readBody(req)));
 
       const handler = isAdmin ? adminRoutes[route] : routes[route];

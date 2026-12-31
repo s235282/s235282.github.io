@@ -19,6 +19,7 @@
 <p class="dim">…eller indsæt teksten:</p>
 <textarea id="text"></textarea>
 <button id="analyze" class="primary">Analysér</button>
+<button id="auto">Vis det automatiske forslag</button>
 <div id="proposal" class="card" hidden></div>
 
 <h2>Resultater (ret i hånden)</h2>
@@ -91,6 +92,17 @@ $('analyze').onclick = async () => {
   const data = await admin('analyze', url ? { url } : { text: $('text').value });
   // Teksten vises, så man kan tjekke at det er den rigtige tale, før der afgøres.
   if (url) $('text').value = data.text;
+  show(data);
+};
+
+$('auto').onclick = async () => {
+  const { auto } = await admin('auto', {});
+  if (!auto) return toast('Talen er ikke fundet endnu');
+  $('text').value = auto.text;
+  show(auto);
+};
+
+function show(data) {
   const apply = el('button', 'Godkend alle', 'primary');
   apply.onclick = async () => {
     await admin('results', { results: data.proposals });
@@ -108,7 +120,7 @@ $('analyze').onclick = async () => {
     apply,
   );
   $('proposal').hidden = false;
-};
+}
 
 refresh();
 </script>
