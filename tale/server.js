@@ -137,15 +137,10 @@ const status = { from: AUTO_FROM, lastCheck: null, lastResult: null, found: fals
 async function testFetch() {
   try {
     const res = await fetch(TEST_URL, { signal: AbortSignal.timeout(15000) });
-    const html = await res.text();
-    const words = (speechBlock(html) ?? '').split(/\s+/).filter(Boolean).length;
+    const words = (speechBlock(await res.text()) ?? '').split(/\s+/).filter(Boolean).length;
     status.test = { http: res.status, words, ok: res.ok && words >= 300 };
-    // Midlertidig prøve af LLM-tjekket fra Render.
-    const speech = speechBlock(html);
-    const r = await refine(markets, speech, propose(markets, speech), process.env.OPENROUTER_API_KEY);
-    status.llmTest = { ok: true, model: r.model, rejected: r.rejected, won: r.proposals.filter((p) => p.winner === 'ja').length };
   } catch (e) {
-    status.llmTest = { ok: false, error: e.message.slice(0, 32) };
+    status.test = { ok: false, error: e.message };
   }
   console.log('prøvehentning:', JSON.stringify(status.test));
 }
