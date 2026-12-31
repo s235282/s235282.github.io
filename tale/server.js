@@ -4,7 +4,8 @@ const path = require('path');
 const crypto = require('crypto');
 const markets = require('./markets');
 const openStore = require('./store');
-const { propose, htmlToText } = require('./settle');
+const { propose, htmlToText, speechBlock, trimSpeech } = require('./settle');
+const { refine } = require('./llm');
 
 const PORT = process.env.PORT || 3000;
 const ADMIN_KEY = process.env.ADMIN_KEY || '';
@@ -104,14 +105,26 @@ async function analyze({ url, text }) {
     let target;
     try { target = new URL(url); } catch { throw new Fail('Ugyldigt link'); }
     if (!allowed(target)) throw new Fail('Kun links til kongehuset.dk eller dr.dk');
-    const res = await fetch(target, { signal: AbortSignal.timeout(15000) }).catch(() => null);
+    // Siden kan være presset nytårsaften, så der prøves tre gange.
+    let res = null;
+    for (let i = 0; i < 3 && !res?.ok; i++) res = await fetch(target, { signal: AbortSignal.timeout(15000) }).catch(() => null);
     if (!res?.ok || !allowed(new URL(res.url))) throw new Fail('Kunne ikke hente siden – indsæt teksten i stedet');
-    text = htmlToText(await res.text());
+    const html = await res.text();
+    text = speechBlock(html) ?? trimSpeech(htmlToText(html));
+  } else {
+    text = trimSpeech(String(text ?? ''));
   }
-  text = String(text ?? '');
   const words = text.split(/\s+/).filter(Boolean).length;
   if (words < 300) throw new Fail(`Kun ${words} ord – det ligner ikke hele talen. Indsæt teksten i stedet.`);
-  return { text, words, proposals: propose(markets, text) };
+  const simple = propose(markets, text);
+  if (!process.env.OPENROUTER_API_KEY) return { text, words, proposals: simple, llm: 'LLM-tjek er ikke sat op' };
+  try {
+    const { proposals, rejected, model } = await refine(markets, text, simple, process.env.OPENROUTER_API_KEY);
+    return { text, words, proposals, llm: `Tjekket med ${model} (${rejected} citater afvist)` };
+  } catch (e) {
+    console.error(e.message);
+    return { text, words, proposals: simple, llm: 'LLM-tjekket fejlede – kun simpelt opslag' };
+  }
 }
 
 function readBody(req) {

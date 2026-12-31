@@ -15,7 +15,7 @@
 <div class="row"><button data-lock="true">Luk nu</button><button data-lock="false">Åbn</button><button data-lock="auto">Følg uret</button></div>
 
 <h2>Afgør ud fra talen</h2>
-<div class="row"><input id="url" placeholder="Link til talen på kongehuset.dk"></div>
+<div class="row"><input id="url" value="https://www.kongehuset.dk/nyheder/laes-h-m-kongens-nytaarstale-2026" placeholder="Link til talen på kongehuset.dk"></div>
 <p class="dim">…eller indsæt teksten:</p>
 <textarea id="text"></textarea>
 <button id="analyze" class="primary">Analysér</button>
@@ -99,8 +99,12 @@ $('analyze').onclick = async () => {
     toast('Resultaterne er gemt');
   };
   $('proposal').replaceChildren(
-    el('p', `${data.words} ord. Tjek at teksten ovenfor er den rigtige tale.`),
-    ...[...data.proposals].sort((a, b) => b.count - a.count).map((p) => el('p', `${state.markets.find((m) => m.id === p.marketId).title} → ${p.winner} (${p.total ? `${p.count} af ${p.total} nævnt` : `${p.count} gange`})`)),
+    el('p', `${data.words} ord. Tjek at teksten ovenfor er den rigtige tale. ${data.llm}.`),
+    // Spil, hvor LLM'en har en bemærkning, står øverst.
+    ...[...data.proposals].sort((a, b) => (b.notes?.length || 0) - (a.notes?.length || 0) || b.count - a.count).flatMap((p) => [
+      el('p', `${state.markets.find((m) => m.id === p.marketId).title} → ${p.winner} (${p.total ? `${p.count} af ${p.total} nævnt` : `${p.count} gange`})`),
+      ...(p.notes || []).map((n) => el('p', n, 'dim')),
+    ]),
     apply,
   );
   $('proposal').hidden = false;

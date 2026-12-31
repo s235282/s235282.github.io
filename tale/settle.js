@@ -44,4 +44,27 @@ function htmlToText(html) {
     .trim();
 }
 
-module.exports = { count, propose, htmlToText };
+// kongehuset.dk lægger talen i sin egen tekstboks i artiklen. Tages kun den, kommer menu,
+// billedtekst og nyhedsoverskrifter ikke med. Giver null, hvis siden er bygget anderledes.
+function speechBlock(html) {
+  const article = html.match(/<article[^>]*article-page__main__article[\s\S]*?<\/article>/i)?.[0];
+  if (!article) return null;
+  const blocks = [];
+  for (const start of article.matchAll(/<div[^>]*class="rich-text__container__content[^"]*"[^>]*>/gi)) {
+    // Find den </div>, der hører til netop denne boks.
+    const tags = /<div\b|<\/div>/gi;
+    tags.lastIndex = start.index + start[0].length;
+    let depth = 1, m;
+    while (depth && (m = tags.exec(article))) depth += m[0] === '</div>' ? -1 : 1;
+    blocks.push(htmlToText(article.slice(start.index + start[0].length, m ? m.index : article.length)));
+  }
+  return blocks.sort((a, b) => b.length - a.length)[0] ?? null;
+}
+
+// Klipper sidens nyhedsoverskrifter fra, som ellers ville tælle med efter talen.
+function trimSpeech(text) {
+  const end = text.toLowerCase().lastIndexOf('gud bevare danmark');
+  return end < 0 ? text : text.slice(0, end + 'gud bevare danmark'.length);
+}
+
+module.exports = { count, propose, htmlToText, speechBlock, trimSpeech };
