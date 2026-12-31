@@ -157,4 +157,9 @@ const shots = [
     ['isen smelter', 'greta*', 'co2-aftryk*', 'co2 aftryk*', 'co₂-aftryk*', 'taylor swift*']),
 ];
 
-module.exports = [...combos, ...words, joker, ...shots];
+// Rækkefølgen i Yolo: de sjoveste først. Resten beholder deres plads bagefter.
+const YOLO = ['alle-elsker-rasmus', 'lars-løkke', 'joker-gaest', 'larven-fra-helvede', 'sønderthon', 'hr-stig', 'dolly-parton', 'clint-eastwood', 'johnny-reimar'];
+const rank = (m) => (YOLO.includes(m.id) ? YOLO.indexOf(m.id) : YOLO.length);
+const yolo = [...words, joker].filter((m) => m.category === 'Yolo').sort((a, b) => rank(a) - rank(b));
+
+module.exports = [...combos, ...words.filter((m) => m.category !== 'Yolo'), ...yolo, ...shots];
