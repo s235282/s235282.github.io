@@ -4,7 +4,7 @@ const path = require('path');
 const crypto = require('crypto');
 const markets = require('./markets');
 const openStore = require('./store');
-const { propose, htmlToText, speechBlock, trimSpeech } = require('./settle');
+const { count, propose, htmlToText, speechBlock, trimSpeech } = require('./settle');
 const { refine } = require('./llm');
 
 const PORT = process.env.PORT || 3000;
@@ -145,8 +145,15 @@ async function testFetch() {
   console.log('prøvehentning:', JSON.stringify(status.test));
 }
 
-// Gemmer kun et forslag. Intet afgøres, før en person godkender det på /admin.
-let checking = false;
+// Afgør spillene automatisk, når talen er fundet. Resultater, der er sat i hånden, overskrives ikke.
+// Jokeren tjekkes mod fornavnene på dem, der har spillet med.
+function settle(db, result) {
+  for (const p of result.proposals) db.results[p.marketId] ??= p.winner;
+  const names = db.players.map((p) => p.name.split(' ')[0]).filter((n) => n.length > 1);
+  db.results['joker-gaest'] ??= names.some((n) => count(result.text, [n, `${n}s`])) ? 'ja' : 'nej';
+}
+
+let checking = false, llmFailures = 0;
 async function checkSpeech(store) {
   const now = Date.now();
   if (checking || now < AUTO_FROM || now > AUTO_UNTIL) return;
@@ -155,9 +162,11 @@ async function checkSpeech(store) {
     if ((await store.read()).auto?.url === SPEECH_URL) { status.found = true; return; }
     status.lastCheck = now;
     const result = await analyze({ url: SPEECH_URL }, 1);
-    await store.update((db) => { db.auto = { ...result, url: SPEECH_URL, at: Date.now() }; });
+    // Fejler LLM-tjekket, prøves der igen næste minut; tredje gang afgøres der på det simple opslag.
+    if (result.llm.startsWith('LLM-tjekket fejlede') && ++llmFailures < 3) { status.lastResult = result.llm; return; }
+    await store.update((db) => { settle(db, result); db.auto = { ...result, url: SPEECH_URL, at: Date.now() }; });
     status.found = true;
-    status.lastResult = `fundet (${result.words} ord)`;
+    status.lastResult = `fundet og afgjort (${result.words} ord). ${result.llm}`;
   } catch (e) {
     status.lastResult = e.message;
   } finally {
